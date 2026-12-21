@@ -1,6 +1,8 @@
 # 衛星バンド解析
 
-[![ブラウザで衛星バンド解析を開く](docs/images/open-app-navy.svg)](https://acetaminophen34.github.io/satellite-band-analysis/)　[下の画像からも開けます](https://acetaminophen34.github.io/satellite-band-analysis/)
+[![ブラウザで衛星バンド解析を開く](docs/images/open-app-navy.svg)](https://acetaminophen34.github.io/satellite-band-analysis/)
+
+**[衛星画像の読み方](docs/guide.md)**　｜　[波長別の早見表](docs/guide.md#波長別の早見表)　｜　[指数の仕組み](docs/guide.md#指数の仕組み)　｜　[SARの読み方](docs/guide.md#sarの読み方)
 
 [![富士山の自然色画像と積雪候補の比較、抽出条件を示すノード図。全画素の18.6%が条件に一致](docs/images/fuji-overview.png)](https://acetaminophen34.github.io/satellite-band-analysis/)
 
@@ -29,6 +31,8 @@
 **時期** の「旧」「新」で観測時期を切り替えます。ボタンの日付は光学画像の観測日です。レーダー画像の観測日は画面右上の「SAR」欄に表示されます。
 
 ## プリセット
+
+**[RGB対応表を見る](docs/guide.md#rgb対応表)** — トゥルーカラー、フォルスカラー、SWIR合成、SAR RGB、NDVI×SAR融合で、画面の赤・緑・青に何を割り当てているかを確認できます。
 
 名称をクリックすると画像が切り替わります。横の ⓘ をクリックすると、使用するバンドや画像の読み方が表示されます。
 
@@ -89,6 +93,8 @@
 
 ## 生データとスペクトル
 
+[各バンドで何が明るく写るか、実際の画像で確認する](docs/guide.md#波長別の早見表)
+
 「生データ」には光学5バンドとレーダー2偏波が並びます。上段が旧時期、下段が新時期です。各画像の下には画素値の2パーセンタイル、中央値、98パーセンタイルが表示されます。
 
 ![富士山の2時期のバンド別画像とスペクトル曲線](docs/images/fuji-bands.png)
@@ -111,6 +117,9 @@ cp ~/workspace/band-playground/web/data-fuji-demo.bin ~/workspace/band-playgroun
 画面の「場所」に追加するには、[index.html](index.html) の `<select id="loc">` 内に `<option value="fuji-demo">富士山（取得例）</option>` を追加します。
 
 検索期間は [fetch_loc.py](src/fetch_loc.py) 内で指定しています。期間を変更する場合は、光学画像の `s2_old`・`s2_new` と、レーダー画像の `s1` の日付範囲を編集します。
+
+> [!NOTE]
+> SARでは山や高層ビルが手前に倒れ込んだり、背後が黒い影になったりします。光学バンド同士でも画素の大きさや位置に違いがあるため、境界に出る色や差分の解釈には注意が必要です。[位置ずれと歪みの仕組み](docs/guide.md#位置ずれと歪み)
 
 ## データと構成
 
