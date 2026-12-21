@@ -86,8 +86,8 @@ tokachi:'大規模農地のパッチワーク。区画ごとに作物の生育�
 ariake:'干潟と海苔養殖、海岸平野の水田・クリーク。潮位で干潟の出方が変わり、SAR/NDWIの差分に現れる。'};
 async function load(locId=''){
  const suf=locId?'-'+locId:'';
- meta=await(await fetch('meta'+suf+'.json')).json();
- const buf=new Uint8Array(await(await fetch('data'+suf+'.bin')).arrayBuffer());
+ meta=await(await fetch('data/meta'+suf+'.json')).json();
+ const buf=new Uint8Array(await(await fetch('data/data'+suf+'.bin')).arrayBuffer());
  meta.order.forEach((k,i)=>{const[lo,hi]=meta.scales[k];const a=new Float32Array(N);
   for(let j=0;j<N;j++)a[j]=lo+buf[i*N+j]/255*(hi-lo);bands[k]=a;});
  document.getElementById('meta').textContent=`光学 ${meta.meta.s2_old_date} → ${meta.meta.s2_new_date} / SAR ${meta.meta.s1_old_date} → ${meta.meta.s1_new_date}`;
