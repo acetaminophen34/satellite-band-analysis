@@ -1,417 +1,1411 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>衛星バンド解析 — Sentinel-1/2 小金井</title>
-<style>
-body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#0d1117;color:#e6edf3;display:flex;flex-wrap:wrap;align-items:flex-start}
-#view{flex:1 1 560px;min-width:320px;padding:16px;box-sizing:border-box}
-#cv{display:block;width:min(100%,720px,calc(100vh - 90px));margin:0 auto;object-fit:contain;image-rendering:pixelated;background:#000;border:1px solid #30363d;border-radius:12px;cursor:crosshair;box-shadow:0 8px 32px rgba(0,0,0,.45)}
-#cap{margin-top:8px;text-align:center}
-#panel{flex:0 1 360px;padding:18px;background:#161b22;border-left:1px solid #30363d;min-height:100vh;box-sizing:border-box}
-h1{font-size:19px;margin:0 0 4px;letter-spacing:.02em}h2{font-size:12px;color:#7ee0c3;margin:20px 0 8px;letter-spacing:.12em}
-button,select,input{margin:2px;font:inherit}button{background:#21262d;color:#e6edf3;border:1px solid #3a424c;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px;transition:.15s}
-button:hover{border-color:#7ee0c3}button.on{background:#0f766e;border-color:#14b8a6;color:#fff}
-select{background:#0d1117;color:#e6edf3;border:1px solid #3a424c;border-radius:8px;padding:6px;max-width:46%}
-label{font-size:12px;color:#aebac7;display:block;margin-top:10px}input[type=range]{width:100%;accent-color:#14b8a6}
-.small{font-size:11.5px;color:#8b949e;line-height:1.6}#read{font-family:ui-monospace,monospace;font-size:12px;white-space:pre-wrap;background:#0d1117;border:1px solid #30363d;padding:10px;border-radius:8px;min-height:0}
-#hist{width:100%;height:56px;background:#0d1117;border:1px solid #30363d;border-radius:8px}
-section{flex:1 1 100%;padding:8px 16px 24px;box-sizing:border-box}h2.sec{margin:18px 0 10px;font-size:14px;letter-spacing:.06em}
-#nodes{position:relative;height:720px;background:radial-gradient(circle,#26303c 1px,transparent 1px) 0 0/22px 22px,#10151c;border:1px solid #30363d;border-radius:12px;overflow:hidden}
-#edges{position:absolute;inset:0;width:100%;height:100%}
-.node{position:absolute;width:138px;background:#1c232e;border:1px solid #465262;border-radius:10px;padding:7px;font-size:11px;cursor:move;user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.35)}
-.node.sel{outline:2px solid #7ee0c3}.node b{display:block;font-size:12px;margin-bottom:4px}.node select,.node input{width:92%}
-.port{width:11px;height:11px;border-radius:50%;background:#38bdf8;display:inline-block;cursor:pointer;vertical-align:middle}
-.port.in{background:#fbbf24}.port.sel{outline:2px solid #fff}.prow{display:flex;justify-content:space-between;align-items:center;margin:2px 0}
-#raw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.rawcard{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:7px;font-size:11px}.rawcard canvas{width:100%;border-radius:6px}
-#presets{display:flex;flex-wrap:wrap;gap:5px}#presets .pw{display:inline-flex}#presets .pw button:first-child{border-radius:8px 0 0 8px;margin-right:0}#presets .pw button:last-child{border-radius:0 8px 8px 0;border-left:none;padding:6px 6px;color:#7ee0c3;margin-left:0}
-#pinfo{white-space:pre-wrap;line-height:1.65;background:#0d1117!important;border:1px solid #30363d;border-radius:8px!important;padding:10px!important}
-#locnote{margin:6px 0}#gmap,#gearth{font-size:12px}
-@media(max-width:900px){#view{flex-basis:100%}#panel{flex-basis:100%;min-height:0;border-left:none;border-top:1px solid #30363d}#cv{max-height:none}}
-</style></head><body>
-<div id="view"><div style="max-width:720px;margin:0 auto 8px;display:flex;gap:4px">
-<button data-tab="preset" class="on">プリセット</button><button data-tab="node">ノード</button><button data-tab="true">トゥルーカラー</button>
-<span class="small" style="align-self:center">タブ切り替えで見比べ（キー: 1/2/3）</span></div><canvas id="cv" width="512" height="512"></canvas><div class="small" id="cap"></div><div style="max-width:720px;margin:10px auto 0"><h2>ヒストグラム</h2><canvas id="hist" width="300" height="56"></canvas>
-<h2>カーソル位置の値</h2><div id="read">画像にカーソルを合わせてください</div>
-</div></div>
-<div id="panel">
-<h1>衛星バンド解析</h1><div class="small" id="meta">読み込み中…</div>
-<h2>場所</h2><select id="loc" style="max-width:100%;width:100%">
-<option value="">東小金井（大学周辺）</option>
-<option value="fuji">富士山</option><option value="rias">三陸リアス海岸（宮古）</option>
-<option value="kushiro">釧路湿原</option><option value="shinjuku">新宿・都心</option>
-<option value="odaiba">お台場・埋立地</option><option value="aso">阿蘇カルデラ</option>
-<option value="biwa">琵琶湖（北湖）</option><option value="tokachi">十勝平野・農地</option>
-<option value="ariake">有明海・干潟</option></select>
-<div class="small" id="locnote"></div>
-<div class="small" id="coords"></div>
-<button id="gmap">Google Mapsで開く</button><button id="gearth">Google Earthで開く</button>
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>衛星バンド解析 — Sentinel-1/2 小金井</title>
+    <style>
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Hiragino Sans",
+          "Noto Sans JP",
+          sans-serif;
+        background: #0d1117;
+        color: #e6edf3;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      #view {
+        flex: 1 1 560px;
+        min-width: 320px;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+      #cv {
+        display: block;
+        width: min(100%, 720px, calc(100vh - 90px));
+        margin: 0 auto;
+        object-fit: contain;
+        image-rendering: pixelated;
+        background: #000;
+        border: 1px solid #30363d;
+        border-radius: 12px;
+        cursor: crosshair;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      }
+      #cap {
+        margin-top: 8px;
+        text-align: center;
+      }
+      #panel {
+        flex: 0 1 360px;
+        padding: 18px;
+        background: #161b22;
+        border-left: 1px solid #30363d;
+        min-height: 100vh;
+        box-sizing: border-box;
+      }
+      h1 {
+        font-size: 19px;
+        margin: 0 0 4px;
+        letter-spacing: 0.02em;
+      }
+      h2 {
+        font-size: 12px;
+        color: #7ee0c3;
+        margin: 20px 0 8px;
+        letter-spacing: 0.12em;
+      }
+      button,
+      select,
+      input {
+        margin: 2px;
+        font: inherit;
+      }
+      button {
+        background: #21262d;
+        color: #e6edf3;
+        border: 1px solid #3a424c;
+        border-radius: 8px;
+        padding: 6px 10px;
+        cursor: pointer;
+        font-size: 13px;
+        transition: 0.15s;
+      }
+      button:hover {
+        border-color: #7ee0c3;
+      }
+      button.on {
+        background: #0f766e;
+        border-color: #14b8a6;
+        color: #fff;
+      }
+      select {
+        background: #0d1117;
+        color: #e6edf3;
+        border: 1px solid #3a424c;
+        border-radius: 8px;
+        padding: 6px;
+        max-width: 46%;
+      }
+      label {
+        font-size: 12px;
+        color: #aebac7;
+        display: block;
+        margin-top: 10px;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: #14b8a6;
+      }
+      .small {
+        font-size: 11.5px;
+        color: #8b949e;
+        line-height: 1.6;
+      }
+      #read {
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+        white-space: pre-wrap;
+        background: #0d1117;
+        border: 1px solid #30363d;
+        padding: 10px;
+        border-radius: 8px;
+        min-height: 0;
+      }
+      #hist {
+        width: 100%;
+        height: 56px;
+        background: #0d1117;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+      }
+      section {
+        flex: 1 1 100%;
+        padding: 8px 16px 24px;
+        box-sizing: border-box;
+      }
+      h2.sec {
+        margin: 18px 0 10px;
+        font-size: 14px;
+        letter-spacing: 0.06em;
+      }
+      #nodes {
+        position: relative;
+        height: 720px;
+        background:
+          radial-gradient(circle, #26303c 1px, transparent 1px) 0 0/22px 22px,
+          #10151c;
+        border: 1px solid #30363d;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      #edges {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .node {
+        position: absolute;
+        width: 138px;
+        background: #1c232e;
+        border: 1px solid #465262;
+        border-radius: 10px;
+        padding: 7px;
+        font-size: 11px;
+        cursor: move;
+        user-select: none;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      }
+      .node.sel {
+        outline: 2px solid #7ee0c3;
+      }
+      .node b {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 4px;
+      }
+      .node select,
+      .node input {
+        width: 92%;
+      }
+      .port {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: #38bdf8;
+        display: inline-block;
+        cursor: pointer;
+        vertical-align: middle;
+      }
+      .port.in {
+        background: #fbbf24;
+      }
+      .port.sel {
+        outline: 2px solid #fff;
+      }
+      .prow {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 2px 0;
+      }
+      #raw {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 10px;
+      }
+      .rawcard {
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        padding: 7px;
+        font-size: 11px;
+      }
+      .rawcard canvas {
+        width: 100%;
+        border-radius: 6px;
+      }
+      #presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      #presets .pw {
+        display: inline-flex;
+      }
+      #presets .pw button:first-child {
+        border-radius: 8px 0 0 8px;
+        margin-right: 0;
+      }
+      #presets .pw button:last-child {
+        border-radius: 0 8px 8px 0;
+        border-left: none;
+        padding: 6px 6px;
+        color: #7ee0c3;
+        margin-left: 0;
+      }
+      #pinfo {
+        white-space: pre-wrap;
+        line-height: 1.65;
+        background: #0d1117 !important;
+        border: 1px solid #30363d;
+        border-radius: 8px !important;
+        padding: 10px !important;
+      }
+      #locnote {
+        margin: 6px 0;
+      }
+      #gmap,
+      #gearth {
+        font-size: 12px;
+      }
+      @media (max-width: 900px) {
+        #view {
+          flex-basis: 100%;
+        }
+        #panel {
+          flex-basis: 100%;
+          min-height: 0;
+          border-left: none;
+          border-top: 1px solid #30363d;
+        }
+        #cv {
+          max-height: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="view">
+      <div style="max-width: 720px; margin: 0 auto 8px; display: flex; gap: 4px">
+        <button data-tab="preset" class="on">プリセット</button
+        ><button data-tab="node">ノード</button><button data-tab="true">トゥルーカラー</button>
+        <span class="small" style="align-self: center">タブ切り替えで見比べ（キー: 1/2/3）</span>
+      </div>
+      <canvas id="cv" width="512" height="512"></canvas>
+      <div class="small" id="cap"></div>
+      <div style="max-width: 720px; margin: 10px auto 0">
+        <h2>ヒストグラム</h2>
+        <canvas id="hist" width="300" height="56"></canvas>
+        <h2>カーソル位置の値</h2>
+        <div id="read">画像にカーソルを合わせてください</div>
+      </div>
+    </div>
+    <div id="panel">
+      <h1>衛星バンド解析</h1>
+      <div class="small" id="meta">読み込み中…</div>
+      <h2>場所</h2>
+      <select id="loc" style="max-width: 100%; width: 100%">
+        <option value="">東小金井（大学周辺）</option>
+        <option value="fuji">富士山</option>
+        <option value="rias">三陸リアス海岸（宮古）</option>
+        <option value="kushiro">釧路湿原</option>
+        <option value="shinjuku">新宿・都心</option>
+        <option value="odaiba">お台場・埋立地</option>
+        <option value="aso">阿蘇カルデラ</option>
+        <option value="biwa">琵琶湖（北湖）</option>
+        <option value="tokachi">十勝平野・農地</option>
+        <option value="ariake">有明海・干潟</option>
+      </select>
+      <div class="small" id="locnote"></div>
+      <div class="small" id="coords"></div>
+      <button id="gmap">Google Mapsで開く</button><button id="gearth">Google Earthで開く</button>
 
-<h2>プリセット</h2><div id="presets"></div><div id="pinfo" class="small" style="background:#000;border-radius:6px;padding:8px;margin-top:6px;display:none"></div>
-<h2>時期</h2><button id="tOld">旧</button><button id="tNew" class="on">新</button>
-<h2>表示調整</h2>
-<div id="adjPresets">
-<button data-adj="std">標準</button><button data-adj="contrast">コントラスト強</button><button data-adj="dark">暗部強調</button><button data-adj="bright">明部強調</button><button data-adj="diff">差分用</button><button data-adj="mono">モノクロ</button>
-</div>
-<label>カラーマップ <select id="cmap"><option value="viridis">viridis</option><option value="rdylgn">赤-黄-緑</option><option value="rdbu">赤-白-青（差分用）</option><option value="gray">グレー</option><option value="turbo">turbo風</option></select></label>
-<label>下限ストレッチ <span id="loV"></span><input type="range" id="lo" min="0" max="100" value="2"></label>
-<label>上限ストレッチ <span id="hiV"></span><input type="range" id="hi" min="0" max="100" value="98"></label>
-<label>ガンマ <span id="gV"></span><input type="range" id="gamma" min="30" max="250" value="100"></label>
-<label>しきい値マスク（これ未満を黒） <span id="thV"></span><input type="range" id="th" min="0" max="100" value="0"></label>
-<div class="small">範囲: 東小金井中心 約10×10km（512×512）。光学=Sentinel-2 L2A反射率、SAR=Sentinel-1 GRD VV/VH（相対dB、未校正・地形補正なし）。NDVI=(NIR−Red)/(NIR+Red)、NDWI=(Green−NIR)/(Green+NIR)、NDBI=(SWIR−NIR)/(SWIR+NIR)。偏波比 VH−VV(dB)は体積散乱（植生等）で高くなりやすい。Contains modified Copernicus Sentinel data 2026, processed by ESA / Element84 Earth Search.</div>
-</div>
-<section id="nodeSection" style="display:none"><h2 class="sec">ノードで組む（出力ポート●をクリック → 入力ポート●をクリックで接続。ドラッグで移動）</h2>
-<div style="margin:0 10px">
-<button data-add="band">＋バンド</button><button data-add="const">＋定数</button>
-<button data-add="nd">＋正規化差分</button><button data-add="add">＋加算</button><button data-add="sub">＋減算</button>
-<button data-add="mul">＋乗算</button><button data-add="div">＋除算</button><button data-add="log">＋log10</button>
-<button data-add="abs">＋絶対値</button><button data-add="min">＋min（AND）</button><button data-add="max">＋max（OR）</button><button data-add="thresh">＋しきい値</button>
-<button data-add="out">＋出力（単色）</button><button data-add="rgbout">＋出力（RGB）</button>
-<button id="nodeMode">▶ ノード結果をメイン画像に表示（OFF）</button><button id="clearNodes">初期化（NDVI）</button>
-<button id="dupNode">選択ノードを複製</button><span class="small">空きをドラッグで範囲選択（Shift+クリックで追加）、Ctrl+C / Ctrl+V でコピペ、ダブルクリックで削除</span></div>
-<div id="nodes"><svg id="edges"></svg></div></section>
-<section><h2 class="sec">生データ（全バンド×2時期、個別ストレッチ）</h2><div id="raw"></div>
-<h2 class="sec">スペクトル（メイン画像にカーソルを合わせると更新）</h2>
-<canvas id="spec" width="720" height="220" style="width:min(720px,96%);margin:10px;background:#000;border-radius:8px"></canvas></section>
-<script>
-const W=512,H=512,N=W*H;let bands={},meta,time='new',mode={kind:'preset',id:'ndvi'};
-const NAMES={blue:'B02 青 490nm',green:'B03 緑 560nm',red:'B04 赤 665nm',nir:'B08 NIR 842nm',swir16:'B11 SWIR 1610nm',vv:'SAR VV',vh:'SAR VH'};
-const KEYS=Object.keys(NAMES);
-const LOCNOTE={'':'市街地と農工大、植生と建物が混ざる基準地点。',fuji:'標高で植生帯が変わる。山頂の裸地・雪、森林限界、裾野の農地・市街地が同心円状に出る。NDVIとSWIRが面白い。',
-rias:'入り組んだ湾と急峻な山が海に迫る。NDWIで海岸線、SARでは海面が黒く陸が明るいので地形が際立つ。',
-kushiro:'日本最大の湿原。河川の蛇行、湿地植生、水域がモザイク状。NDWI・NDVI・偏波比で湿り気の分布が見える。',
-shinjuku:'超高層ビル群。SAR二回反射が最強クラスで、NDBIも高い。光学では影が目立つ。',
-odaiba:'埋立地と港湾。直線的な護岸、コンテナヤード、橋梁。SARで橋と船が光り、水域とのコントラストが強い。',
-aso:'世界最大級のカルデラ。外輪山、中央火口丘、草原。NDVIの季節差とSWIRで火山地形・草地が見える。',
-biwa:'湖と湖岸平野・山地。NDWIで湖面、NDVIで湖岸の農地・市街地の対比。',
-tokachi:'大規模農地のパッチワーク。区画ごとに作物の生育段階が違い、NDVI差分が一番派手に出る場所。',
-ariake:'干潟と海苔養殖、海岸平野の水田・クリーク。潮位で干潟の出方が変わり、SAR/NDWIの差分に現れる。'};
-async function load(locId=''){
- const suf=locId?'-'+locId:'';
- meta=await(await fetch('data/meta'+suf+'.json')).json();
- const buf=new Uint8Array(await(await fetch('data/data'+suf+'.bin')).arrayBuffer());
- meta.order.forEach((k,i)=>{const[lo,hi]=meta.scales[k];const a=new Float32Array(N);
-  for(let j=0;j<N;j++)a[j]=lo+buf[i*N+j]/255*(hi-lo);bands[k]=a;});
- document.getElementById('meta').textContent=`光学 ${meta.meta.s2_old_date} → ${meta.meta.s2_new_date} / SAR ${meta.meta.s1_old_date} → ${meta.meta.s1_new_date}`;
- document.getElementById('tOld').textContent='旧 '+meta.meta.s2_old_date;document.getElementById('tNew').textContent='新 '+meta.meta.s2_new_date;
- if(!window._built){window._built=1;
- buildPresets();showInfo('ndvi','NDVI 植生');}
- document.getElementById('locnote').textContent=LOCNOTE[locId]||'';
- const bb=meta.meta.bbox,cx=(bb[0]+bb[2])/2,cy=(bb[1]+bb[3])/2;
- document.getElementById('coords').textContent=`中心 ${cy.toFixed(4)}, ${cx.toFixed(4)} / 範囲 約10×10km`;
- document.getElementById('gmap').onclick=()=>open(`https://www.google.com/maps/@${cy},${cx},13z`,'_blank');
- document.getElementById('gearth').onclick=()=>open(`https://earth.google.com/web/@${cy},${cx},1000a,12000d,35y,0h,0t,0r`,'_blank');
- document.getElementById('raw').innerHTML='';buildRaw();render();
-}
-const PRESETS=[
- ['true','トゥルーカラー'],['false','フォルスカラー NIR/R/G'],['swir','SWIR合成'],['ndvi','NDVI 植生'],
- ['ndwi','NDWI 水'],['ndbi','NDBI 建物'],['vv','SAR VV'],['vh','SAR VH'],['pol','偏波比 VH−VV'],
- ['sarrgb','SAR RGB VV/VH/比'],['ndvidiff','NDVI差分 新−旧'],['sardiff','SAR VV差分 新−旧'],['fused','NDVI×SAR融合']];
-function showInfo(id,label){const el=document.getElementById('pinfo');el.style.display='block';
- el.textContent=label+'\n'+(PINFO[id]||'');}
-function buildPresets(){const d=document.getElementById('presets');
- PRESETS.forEach(([id,label])=>{const wrap=document.createElement('span');wrap.className='pw';
-  const b=document.createElement('button');b.textContent=label;b.dataset.id=id;
-  b.onclick=()=>{mode={kind:'preset',id};showInfo(id,label);if(nodeModeOn)document.getElementById('nodeMode').click();render();};
-  const info=document.createElement('button');info.textContent='ⓘ';info.title='解説';
-  info.onclick=()=>showInfo(id,label);
-  wrap.appendChild(b);wrap.appendChild(info);d.appendChild(wrap);});}
-const b=(k,t=time)=>bands[k+'_'+t];
-function nd(x,y,t=time){const a=b(x,t),c=b(y,t),o=new Float32Array(N);
- for(let i=0;i<N;i++)o[i]=(a[i]-c[i])/(a[i]+c[i]+1e-9);return o;}
-function sub(x,y){const o=new Float32Array(N);for(let i=0;i<N;i++)o[i]=x[i]-y[i];return o;}
-function getScalar(){
- if(mode.kind==='custom'){const a=b(mode.a),c=b(mode.b),o=new Float32Array(N);
-  for(let i=0;i<N;i++){o[i]=mode.op==='nd'?(a[i]-c[i])/(a[i]+c[i]+1e-9):mode.op==='diff'?a[i]-c[i]:mode.op==='ratio'?a[i]/(c[i]+1e-9):mode.op==='sum'?a[i]+c[i]:a[i];}return o;}
- switch(mode.id){
-  case 'ndvi':return nd('nir','red');case 'ndsi':return nd('green','swir16');
-  case 'snow':return snowMask(time);case 'snowdiff':return sub(snowMask('new'),snowMask('old'));case 'ndwi':return nd('green','nir');case 'ndbi':return nd('swir16','nir');
-  case 'vv':return b('vv');case 'vh':return b('vh');case 'pol':return sub(b('vh'),b('vv'));
-  case 'ndvidiff':return sub(nd('nir','red','new'),nd('nir','red','old'));
-  case 'sardiff':return sub(b('vv','new'),b('vv','old'));
-  default:return nd('nir','red');}}
-function getRGB(){
- if(mode.kind==='rgb')return[b(mode.r),b(mode.g),b(mode.b)];
- if(mode.id==='true')return[b('red'),b('green'),b('blue')];
- if(mode.id==='false')return[b('nir'),b('red'),b('green')];
- if(mode.id==='swir')return[b('swir16'),b('nir'),b('green')];
- if(mode.id==='sarrgb')return[b('vv'),b('vh'),sub(b('vh'),b('vv'))];
- if(mode.id==='fused'){const v=nd('nir','red'),s=b('vh'),o=[new Float32Array(N),new Float32Array(N),new Float32Array(N)];
-  for(let i=0;i<N;i++){o[0][i]=s[i];o[1][i]=v[i];o[2][i]=b('vv')[i];}return o;}
- return null;}
-function pct(a,p){const s=Float32Array.from(a).sort();return s[Math.min(N-1,Math.floor(p/100*N))];}
-const CMAPS={gray:[[0,0,0],[255,255,255]],viridis:[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]],
-rdylgn:[[165,0,38],[244,109,67],[254,224,139],[166,217,106],[0,104,55]],
-rdbu:[[103,0,31],[214,96,77],[247,247,247],[67,147,195],[5,48,97]],
-turbo:[[48,18,59],[70,107,227],[26,196,180],[164,252,60],[251,231,35],[220,60,30],[122,4,3]]};
-function cmap(name,t){const c=CMAPS[name],x=Math.max(0,Math.min(1,t))*(c.length-1),i=Math.floor(x),f=x-i;
- const a=c[i],d=c[Math.min(c.length-1,i+1)];return[a[0]+(d[0]-a[0])*f,a[1]+(d[1]-a[1])*f,a[2]+(d[2]-a[2])*f];}
-let nodeModeOn=false;
-function render(){ if(nodeModeOn && typeof renderNodes==='function'){renderNodes();return;} renderMain(); }
-function renderMain(){
- document.querySelectorAll('#presets button').forEach(x=>x.classList.toggle('on',mode.kind==='preset'&&x.dataset.id===mode.id));
- tOld.classList.toggle('on',time==='old');tNew.classList.toggle('on',time==='new');
- const loP=+lo.value,hiP=+hi.value,g=+gamma.value/100,thP=+th.value;
- loV.textContent=loP+'%';hiV.textContent=hiP+'%';gV.textContent=g.toFixed(2);thV.textContent=thP+'%';
- const ctx=cv.getContext('2d'),img=ctx.createImageData(W,H),rgb=getRGB();
- let histArr;
- if(rgb){const ranges=mode.id==='true'?rgb.map(()=>[0,0.35]):rgb.map(a=>[pct(a,loP),pct(a,hiP)]);histArr=rgb[1];
-  for(let i=0;i<N;i++)for(let c=0;c<3;c++){let t=(rgb[c][i]-ranges[c][0])/(ranges[c][1]-ranges[c][0]+1e-9);
-   img.data[i*4+c]=255*Math.pow(Math.max(0,Math.min(1,t)),1/g);}
- }else{const a=getScalar();histArr=a;const L=pct(a,loP),U=pct(a,hiP),T=pct(a,thP);
-  cap.textContent=`表示範囲 ${L.toFixed(3)} 〜 ${U.toFixed(3)}`;
-  for(let i=0;i<N;i++){let t=(a[i]-L)/(U-L+1e-9);t=Math.pow(Math.max(0,Math.min(1,t)),1/g);
-   const c=a[i]<T&&thP>0?[0,0,0]:cmap(cmapSel(),t);
-   img.data[i*4]=c[0];img.data[i*4+1]=c[1];img.data[i*4+2]=c[2];}}
- for(let i=0;i<N;i++)img.data[i*4+3]=255;
- ctx.putImageData(img,0,0);drawHist(histArr);}
-function cmapSel(){return document.getElementById('cmap').value;}
-function drawHist(a){const c=hist.getContext('2d');c.clearRect(0,0,300,56);
- const L=pct(a,1),U=pct(a,99),bins=new Array(60).fill(0);
- for(let i=0;i<N;i+=4){const j=Math.floor((a[i]-L)/(U-L+1e-9)*60);if(j>=0&&j<60)bins[j]++;}
- const m=Math.max(...bins);c.fillStyle='#6cf';
- bins.forEach((v,i)=>c.fillRect(i*5,56-v/m*54,4,v/m*54));}
-tOld.onclick=()=>{time='old';render();};tNew.onclick=()=>{time='new';render();};
-for(const id of['lo','hi','gamma','th','cmap'])document.getElementById(id).oninput=render;
-cv.onmousemove=e=>{const r=cv.getBoundingClientRect();
- const x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H),i=y*W+x;
- const f=(k,t)=>bands[k+'_'+t][i].toFixed(k.startsWith('v')?1:3);
- read.textContent=`x=${x} y=${y}\n`+KEYS.map(k=>`${NAMES[k]}: 旧 ${f(k,'old')} / 新 ${f(k,'new')}`).join('\n')
- drawSpec(i); read.textContent+=`\nNDVI: 旧 ${nd('nir','red','old')[i].toFixed(3)} / 新 ${nd('nir','red','new')[i].toFixed(3)}`;};
-load().then(()=>{try{const s=JSON.parse(localStorage.getItem('bandNodes'));
- if(s&&s.nodes&&s.nodes.length){nodes=s.nodes;edges=s.edges||[];nid=s.nid||Math.max(...nodes.map(n=>n.id));drawNodes();}
- else initNodes();}catch(e){initNodes();}});
-document.getElementById('loc').onchange=async e=>{document.getElementById('meta').textContent='読み込み中…';await load(e.target.value);};
-const PINFO={
-true:'赤・緑・青をそのままRGBに割り当てた見た目通りの画像。基準として使う。',
-false:'NIRを赤、Redを緑、Greenを青に割り当て。植生はNIR反射が強いので赤く光る。植生分布の把握に定番。',
-swir:'SWIR/NIR/Green合成。SWIRは水分に吸収されるので、乾燥した土・建物と湿った植生・水域の区別がつきやすい。',
-ndvi:'(NIR-Red)/(NIR+Red)。-1〜1。植生はNIRを強く反射し赤を吸収するので高くなる。0.2以下は裸地・建物、0.5以上は密な植生の目安。',
-ndwi:'(Green-NIR)/(Green+NIR)。水はNIRを吸収するので水域で高くなる。河川・池の抽出用。',
-ndbi:'(SWIR-NIR)/(SWIR+NIR)。建物・舗装はSWIR反射が相対的に強く高くなる。市街地抽出用だが裸地とも混ざる。',
-vv:'SARの同偏波VV後方散乱(dB、相対値)。建物の壁と地面の二回反射で市街地が明るく、水面は鏡面反射で暗くなる。雲・夜でも撮れる。',
-vh:'SARの交差偏波VH。体積散乱(植生の枝葉など)で発生するので、植生や粗い表面で相対的に強くなる。',
-pol:'VH-VV(dB)。偏波比。体積散乱が支配的な植生で高く、表面散乱・二回反射が支配的な水面・建物で低い。',
-sarrgb:'R=VV、G=VH、B=偏波比のSARカラー合成。市街地・植生・水域が色で分かれる。',
-ndvidiff:'新旧NDVIの差。落葉・収穫・伐採で負、成長で正。季節変化が見える。',
-sardiff:'新旧VVの差(dB)。建物の新築・解体、浸水などで大きく変わる。変化検出の基本。',
-fused:'R=VH、G=NDVI、B=VVの融合表示。光学の植生情報とSARの構造情報を1枚で見る。'};
-function presetGraph(id){
- nodes=[];edges=[];nid=0;let x=20;
- const B=k=>addNode('band',20,(x+=0,20+nodes.length*0),k);
- // place bands stacked
- let by=20;const band=k=>{const n=addNode('band',20,by,k);by+=105;return n;};
- const op=(t,px,py)=>addNode(t,px,py);
- const link=(a,b,p=0)=>edges.push({from:a.id,to:b.id,port:p});
- const outRGB=(r,g,b)=>{const o=op('rgbout',470,140);link(r,o,0);link(g,o,1);link(b,o,2);};
- const out1=a=>{const o=op('out',470,140);link(a,o,0);};
- if(id==='true')outRGB(band('red'),band('green'),band('blue'));
- else if(id==='false')outRGB(band('nir'),band('red'),band('green'));
- else if(id==='swir')outRGB(band('swir16'),band('nir'),band('green'));
- else if(id==='ndvi'||id==='ndwi'||id==='ndbi'){
-   const pairs={ndvi:['nir','red'],ndwi:['green','nir'],ndbi:['swir16','nir']}[id];
-   const a=band(pairs[0]),b=band(pairs[1]),n=op('nd',250,110);link(a,n,0);link(b,n,1);out1(n);}
- else if(id==='vv')out1(band('vv'));
- else if(id==='vh')out1(band('vh'));
- else if(id==='pol'){const a=band('vh'),b=band('vv'),n=op('sub',250,110);link(a,n,0);link(b,n,1);out1(n);}
- else if(id==='sarrgb'){const a=band('vv'),b=band('vh'),n=op('sub',250,230);link(b,n,0);link(a,n,1);outRGB(a,b,n);}
- else if(id==='ndvidiff'){const a=band('nir'),b=band('red'),c=band('nir'),d=band('red');
-   a.time='new';b.time='new';c.time='old';d.time='old';
-   const n1=op('nd',250,60),n2=op('nd',250,220),n=op('sub',360,140);
-   link(a,n1,0);link(b,n1,1);link(c,n2,0);link(d,n2,1);link(n1,n,0);link(n2,n,1);out1(n);}
- else if(id==='sardiff'){const a=band('vv'),b=band('vv');a.time='new';b.time='old';
-   const n=op('sub',250,110);link(a,n,0);link(b,n,1);out1(n);}
- else if(id==='fused'){const a=band('vh'),b=band('nir'),c=band('red'),d=band('vv');
-   const n=op('nd',250,140);link(b,n,0);link(c,n,1);outRGB(a,n,d);}
- drawNodes();}
-// ---- node editor ----
-let nodes=[],edges=[],nid=0,selPort=null;
-const NDEF={band:{t:'バンド',ins:[]},const:{t:'定数',ins:[]},nd:{t:'(A-B)/(A+B)',ins:['A','B']},
-add:{t:'A+B',ins:['A','B']},sub:{t:'A-B',ins:['A','B']},mul:{t:'A×B',ins:['A','B']},div:{t:'A/B',ins:['A','B']},
-log:{t:'log10(A)',ins:['A']},min:{t:'min(A,B)',ins:['A','B']},max:{t:'max(A,B)',ins:['A','B']},abs:{t:'|A|',ins:['A']},thresh:{t:'しきい値',ins:['A']},
-out:{t:'出力 単色',ins:['A']},rgbout:{t:'出力 RGB',ins:['R','G','B']}};
-function addNode(type,x=30,y=30,band='nir',val=0){
- const n={id:++nid,type,x,y,band,val,time:'cur'};nodes.push(n);drawNodes();return n;}
-function initNodes(){nodes=[];edges=[];nid=0;
- const a=addNode('band',30,40,'nir'),b=addNode('band',30,190,'red'),
- c=addNode('nd',250,110),o=addNode('out',470,110);
- edges=[{from:a.id,to:c.id,port:0},{from:b.id,to:c.id,port:1},{from:c.id,to:o.id,port:0}];drawNodes();}
-function drawNodes(){
- try{if(nodes.length)localStorage.setItem('bandNodes',JSON.stringify({nodes,edges,nid}));}catch(e){}
- const box=document.getElementById('nodes');
- box.querySelectorAll('.node').forEach(e=>e.remove());
- for(const n of nodes){const d=document.createElement('div');d.className='node';
-  d.style.left=n.x+'px';d.style.top=n.y+'px';d.dataset.id=n.id;
-  let h=`<b>${NDEF[n.type].t}</b><div class="small nstat" data-stat="${n.id}"></div>`;
-  if(n.type==='band')h+=`<select class="bsel">${KEYS.map(k=>`<option value="${k}"${k===n.band?' selected':''}>${NAMES[k]}</option>`).join('')}</select><select class="tsel"><option value="cur"${n.time==='cur'?' selected':''}>時期:切替連動</option><option value="old"${n.time==='old'?' selected':''}>時期:旧</option><option value="new"${n.time==='new'?' selected':''}>時期:新</option></select>`;
-  if(n.type==='const'||n.type==='thresh')h+=`<input type="number" step="0.05" value="${n.val}">`;
-  NDEF[n.type].ins.forEach((p,i)=>{h+=`<div class="prow"><span><span class="port in" data-node="${n.id}" data-port="${i}"></span> ${p}</span></div>`;});
-  if(!['out','rgbout'].includes(n.type))h+=`<div class="prow"><span></span><span>out <span class="port" data-out="${n.id}"></span></span></div>`;
-  d.innerHTML=h;box.appendChild(d);
-  const sel=d.querySelector('.bsel');if(sel)sel.onchange=()=>{n.band=sel.value;if(nodeModeOn)renderNodes();};
-  const tsel=d.querySelector('.tsel');if(tsel)tsel.onchange=()=>{n.time=tsel.value;if(nodeModeOn)renderNodes();};
-  const inp=d.querySelector('input');if(inp)inp.oninput=()=>{n.val=+inp.value;if(nodeModeOn)renderNodes();};
-  d.ondblclick=()=>{nodes=nodes.filter(x=>x.id!==n.id);edges=edges.filter(e=>e.from!==n.id&&e.to!==n.id);drawNodes();if(nodeModeOn)renderNodes();};
-  d.onmousedown=e=>{if(e.target.closest('.port,select,input'))return;
-   const group=(typeof selSet!=='undefined'&&selSet.has(n.id)&&selSet.size>1)?nodes.filter(x=>selSet.has(x.id)):[n];
-   const starts=group.map(x=>({x:x,ox:x.x,oy:x.y,el:document.querySelector(`.node[data-id="${x.id}"]`)}));
-   const sx=e.clientX,sy=e.clientY;
-   const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;
-    for(const g of starts){g.x.x=g.ox+dx;g.x.y=g.oy+dy;if(g.el){g.el.style.left=g.x.x+'px';g.el.style.top=g.x.y+'px';}}
-    drawEdges();};
-   const up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up);};
-   addEventListener('mousemove',mv);addEventListener('mouseup',up);};
- }
- box.querySelectorAll('[data-out]').forEach(p=>p.onclick=()=>{selPort=+p.dataset.out;
-  box.querySelectorAll('.port').forEach(x=>x.classList.remove('sel'));p.classList.add('sel');});
- box.querySelectorAll('.port.in').forEach(p=>p.onclick=()=>{if(selPort==null)return;
-  const to=+p.dataset.node,port=+p.dataset.port;
-  edges=edges.filter(e=>!(e.to===to&&e.port===port));
-  if(selPort!==to)edges.push({from:selPort,to,port});
-  selPort=null;drawNodes();const tn=nodes.find(n=>n.id===to);if(tn&&['out','rgbout'].includes(tn.type)&&!nodeModeOn)document.getElementById('nodeMode').click();else if(nodeModeOn)renderNodes();});
- drawEdges();}
-function portPos(id,port,isOut){const box=document.getElementById('nodes'),br=box.getBoundingClientRect();
- const el=isOut?box.querySelector(`[data-out="${id}"]`):box.querySelector(`.port.in[data-node="${id}"][data-port="${port}"]`);
- if(!el)return[0,0];const r=el.getBoundingClientRect();return[r.left-br.left+5,r.top-br.top+5];}
-function drawEdges(){const svg=document.getElementById('edges');svg.innerHTML='';
- for(const e of edges){const[x1,y1]=portPos(e.from,0,true),[x2,y2]=portPos(e.to,e.port,false);
-  const p=document.createElementNS('http://www.w3.org/2000/svg','path');
-  p.setAttribute('d',`M${x1},${y1} C${x1+60},${y1} ${x2-60},${y2} ${x2},${y2}`);
-  p.setAttribute('stroke','#6cf');p.setAttribute('fill','none');p.setAttribute('stroke-width','2');svg.appendChild(p);}}
-function evalNode(id,seen=new Set()){if(seen.has(id))return new Float32Array(N);seen.add(id);
- const n=nodes.find(x=>x.id===id);if(!n)return new Float32Array(N);
- const inp=i=>{const e=edges.find(e=>e.to===id&&e.port===i);return e?evalNode(e.from,seen):new Float32Array(N);};
- if(n.type==='band')return bands[n.band+'_'+(n.time==='cur'?time:n.time)];
- if(n.type==='const')return new Float32Array(N).fill(n.val);
- const a=inp(0),c=NDEF[n.type].ins.length>1?inp(1):null,o=new Float32Array(N);
- for(let i=0;i<N;i++){o[i]=n.type==='nd'?(a[i]-c[i])/(a[i]+c[i]+1e-9):n.type==='add'?a[i]+c[i]:
-  n.type==='sub'?a[i]-c[i]:n.type==='mul'?a[i]*c[i]:n.type==='div'?a[i]/(c[i]+1e-9):
-  n.type==='min'?Math.min(a[i],c[i]):n.type==='max'?Math.max(a[i],c[i]):n.type==='log'?Math.log10(Math.abs(a[i])+1e-9):n.type==='abs'?Math.abs(a[i]):
-  n.type==='thresh'?(a[i]>=n.val?1:0):a[i];}
- return o;}
-function renderNodes(){
- document.querySelectorAll('#presets button').forEach(x=>x.classList.remove('on'));
- const out=nodes.find(n=>n.type==='rgbout')||nodes.find(n=>n.type==='out');
- if(!out){cap.textContent='出力ノードがありません';return;}
- const loP=+lo.value,hiP=+hi.value,g=+gamma.value/100;
- loV.textContent=loP+'%';hiV.textContent=hiP+'%';gV.textContent=g.toFixed(2);
- const ctx=cv.getContext('2d'),img=ctx.createImageData(W,H);
- if(out.type==='rgbout'){const rgb=[0,1,2].map(i=>{const e=edges.find(e=>e.to===out.id&&e.port===i);
-   return e?evalNode(e.from):new Float32Array(N);});
-  const ranges=rgb.map(a=>[pct(a,loP),pct(a,hiP)]);
-  for(let i=0;i<N;i++)for(let c=0;c<3;c++){let t=(rgb[c][i]-ranges[c][0])/(ranges[c][1]-ranges[c][0]+1e-9);
-   img.data[i*4+c]=255*Math.pow(Math.max(0,Math.min(1,t)),1/g);}
-  drawHist(rgb[1]);
- }else{const e=edges.find(e=>e.to===out.id&&e.port===0),a=e?evalNode(e.from):new Float32Array(N);
-  const L=pct(a,loP),U=pct(a,hiP);cap.textContent=`ノード出力 表示範囲 ${L.toFixed(3)} 〜 ${U.toFixed(3)}`;
-  for(let i=0;i<N;i++){let t=Math.pow(Math.max(0,Math.min(1,(a[i]-L)/(U-L+1e-9))),1/g);
-   const c=cmap(cmapSel(),t);img.data[i*4]=c[0];img.data[i*4+1]=c[1];img.data[i*4+2]=c[2];}
-  drawHist(a);}
- for(let i=0;i<N;i++)img.data[i*4+3]=255;
- ctx.putImageData(img,0,0);}
-document.querySelectorAll('[data-add]').forEach(btn=>btn.onclick=()=>{
- addNode(btn.dataset.add,40+Math.random()*300,40+Math.random()*260);});
-document.getElementById('nodeMode').onclick=e=>{nodeModeOn=!nodeModeOn;
- e.target.textContent='▶ ノード結果をメイン画像に表示（'+(nodeModeOn?'ON':'OFF')+'）';e.target.classList.toggle('on',nodeModeOn);render();};
-document.getElementById('clearNodes').onclick=()=>{initNodes();if(nodeModeOn)renderNodes();};
-// ---- raw data ----
-function buildRaw(){const d=document.getElementById('raw');
- for(const t of['old','new'])for(const k of KEYS){
-  const card=document.createElement('div');card.className='rawcard';
-  card.innerHTML=`<div>${NAMES[k]}（${t==='old'?'旧':'新'}）</div>`;
-  const c=document.createElement('canvas');c.width=c.height=256;card.appendChild(c);d.appendChild(card);
-  const a=bands[k+'_'+t],L=pct(a,2),U=pct(a,98),ctx=c.getContext('2d'),img=ctx.createImageData(256,256);
-  for(let y=0;y<256;y++)for(let x=0;x<256;x++){const v=a[(y*2)*W+x*2];
-   const g=255*Math.max(0,Math.min(1,(v-L)/(U-L+1e-9))),j=(y*256+x)*4;
-   img.data[j]=img.data[j+1]=img.data[j+2]=g;img.data[j+3]=255;}
-  ctx.putImageData(img,0,0);
-  const st=document.createElement('div');st.className='small';
-  st.textContent=`2% ${L.toFixed(3)} / 中央 ${pct(a,50).toFixed(3)} / 98% ${U.toFixed(3)}`;
-  card.appendChild(st);}}
-function drawSpec(i){const c=document.getElementById('spec');if(!c)return;const x=c.getContext('2d');
- x.clearRect(0,0,720,220);x.strokeStyle='#444';x.strokeRect(50,10,640,170);
- const wl=[490,560,665,842,1610],ks=['blue','green','red','nir','swir16'];
- for(const[t,col]of[['old','#888'],['new','#6cf']]){x.strokeStyle=col;x.beginPath();
-  ks.forEach((k,j)=>{const px=50+j*160,py=180-Math.min(1,bands[k+'_'+t][i]/0.45)*170;
-   j?x.lineTo(px,py):x.moveTo(px,py);x.fillStyle=col;x.fillRect(px-2,py-2,4,4);});x.stroke();}
- x.fillStyle='#bbb';x.font='11px sans-serif';
- ks.forEach((k,j)=>x.fillText(wl[j]+'nm',35+j*160,198));
- x.fillText('反射率 旧=灰 新=青 / SAR VV・VH(dB)は右の数値表示参照',50,214);}
+      <h2>プリセット</h2>
+      <div id="presets"></div>
+      <div
+        id="pinfo"
+        class="small"
+        style="background: #000; border-radius: 6px; padding: 8px; margin-top: 6px; display: none"
+      ></div>
+      <h2>時期</h2>
+      <button id="tOld">旧</button><button id="tNew" class="on">新</button>
+      <h2>表示調整</h2>
+      <div id="adjPresets">
+        <button data-adj="std">標準</button><button data-adj="contrast">コントラスト強</button
+        ><button data-adj="dark">暗部強調</button><button data-adj="bright">明部強調</button
+        ><button data-adj="diff">差分用</button><button data-adj="mono">モノクロ</button>
+      </div>
+      <label
+        >カラーマップ
+        <select id="cmap">
+          <option value="viridis">viridis</option>
+          <option value="rdylgn">赤-黄-緑</option>
+          <option value="rdbu">赤-白-青（差分用）</option>
+          <option value="gray">グレー</option>
+          <option value="turbo">turbo風</option>
+        </select></label
+      >
+      <label
+        >下限ストレッチ <span id="loV"></span
+        ><input type="range" id="lo" min="0" max="100" value="2"
+      /></label>
+      <label
+        >上限ストレッチ <span id="hiV"></span
+        ><input type="range" id="hi" min="0" max="100" value="98"
+      /></label>
+      <label
+        >ガンマ <span id="gV"></span><input type="range" id="gamma" min="30" max="250" value="100"
+      /></label>
+      <label
+        >しきい値マスク（これ未満を黒） <span id="thV"></span
+        ><input type="range" id="th" min="0" max="100" value="0"
+      /></label>
+      <div class="small">
+        範囲: 東小金井中心 約10×10km（512×512）。光学=Sentinel-2 L2A反射率、SAR=Sentinel-1 GRD
+        VV/VH（相対dB、未校正・地形補正なし）。NDVI=(NIR−Red)/(NIR+Red)、NDWI=(Green−NIR)/(Green+NIR)、NDBI=(SWIR−NIR)/(SWIR+NIR)。偏波比
+        VH−VV(dB)は体積散乱（植生等）で高くなりやすい。Contains modified Copernicus Sentinel data
+        2026, processed by ESA / Element84 Earth Search.
+      </div>
+    </div>
+    <section id="nodeSection" style="display: none">
+      <h2 class="sec">
+        ノードで組む（出力ポート●をクリック → 入力ポート●をクリックで接続。ドラッグで移動）
+      </h2>
+      <div style="margin: 0 10px">
+        <button data-add="band">＋バンド</button><button data-add="const">＋定数</button>
+        <button data-add="nd">＋正規化差分</button><button data-add="add">＋加算</button
+        ><button data-add="sub">＋減算</button> <button data-add="mul">＋乗算</button
+        ><button data-add="div">＋除算</button><button data-add="log">＋log10</button>
+        <button data-add="abs">＋絶対値</button><button data-add="min">＋min（AND）</button
+        ><button data-add="max">＋max（OR）</button><button data-add="thresh">＋しきい値</button>
+        <button data-add="out">＋出力（単色）</button
+        ><button data-add="rgbout">＋出力（RGB）</button>
+        <button id="nodeMode">▶ ノード結果をメイン画像に表示（OFF）</button
+        ><button id="clearNodes">初期化（NDVI）</button>
+        <button id="dupNode">選択ノードを複製</button
+        ><span class="small"
+          >空きをドラッグで範囲選択（Shift+クリックで追加）、Ctrl+C / Ctrl+V
+          でコピペ、ダブルクリックで削除</span
+        >
+      </div>
+      <div id="nodes"><svg id="edges"></svg></div>
+    </section>
+    <section>
+      <h2 class="sec">生データ（全バンド×2時期、個別ストレッチ）</h2>
+      <div id="raw"></div>
+      <h2 class="sec">スペクトル（メイン画像にカーソルを合わせると更新）</h2>
+      <canvas
+        id="spec"
+        width="720"
+        height="220"
+        style="width: min(720px, 96%); margin: 10px; background: #000; border-radius: 8px"
+      ></canvas>
+    </section>
+    <script>
+      const W = 512,
+        H = 512,
+        N = W * H;
+      let bands = {},
+        meta,
+        time = "new",
+        mode = { kind: "preset", id: "ndvi" };
+      const NAMES = {
+        blue: "B02 青 490nm",
+        green: "B03 緑 560nm",
+        red: "B04 赤 665nm",
+        nir: "B08 NIR 842nm",
+        swir16: "B11 SWIR 1610nm",
+        vv: "SAR VV",
+        vh: "SAR VH",
+      };
+      const KEYS = Object.keys(NAMES);
+      const LOCNOTE = {
+        "": "市街地と農工大、植生と建物が混ざる基準地点。",
+        fuji: "標高で植生帯が変わる。山頂の裸地・雪、森林限界、裾野の農地・市街地が同心円状に出る。NDVIとSWIRが面白い。",
+        rias: "入り組んだ湾と急峻な山が海に迫る。NDWIで海岸線、SARでは海面が黒く陸が明るいので地形が際立つ。",
+        kushiro:
+          "日本最大の湿原。河川の蛇行、湿地植生、水域がモザイク状。NDWI・NDVI・偏波比で湿り気の分布が見える。",
+        shinjuku: "超高層ビル群。SAR二回反射が最強クラスで、NDBIも高い。光学では影が目立つ。",
+        odaiba:
+          "埋立地と港湾。直線的な護岸、コンテナヤード、橋梁。SARで橋と船が光り、水域とのコントラストが強い。",
+        aso: "世界最大級のカルデラ。外輪山、中央火口丘、草原。NDVIの季節差とSWIRで火山地形・草地が見える。",
+        biwa: "湖と湖岸平野・山地。NDWIで湖面、NDVIで湖岸の農地・市街地の対比。",
+        tokachi:
+          "大規模農地のパッチワーク。区画ごとに作物の生育段階が違い、NDVI差分が一番派手に出る場所。",
+        ariake:
+          "干潟と海苔養殖、海岸平野の水田・クリーク。潮位で干潟の出方が変わり、SAR/NDWIの差分に現れる。",
+      };
 
-const ADJ={std:{lo:2,hi:98,g:100,th:0},contrast:{lo:10,hi:90,g:100,th:0},dark:{lo:0,hi:85,g:160,th:0},bright:{lo:15,hi:100,g:65,th:0},diff:{cmap:'rdbu',lo:2,hi:98,g:100,th:0},mono:{cmap:'gray',lo:2,hi:98,g:100,th:0}};
-document.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>{const a=ADJ[b.dataset.adj];
- if(a.cmap)document.getElementById('cmap').value=a.cmap;
- document.getElementById('lo').value=a.lo;document.getElementById('hi').value=a.hi;
- document.getElementById('gamma').value=a.g;document.getElementById('th').value=a.th;
- document.querySelectorAll('[data-adj]').forEach(x=>x.classList.toggle('on',x===b));render();});
+      // 地点ごとのデータを読み込む。各バンドは512×512バイトで、保存時の範囲に合わせて値を復元する。
+      async function load(locId = "") {
+        const suf = locId ? "-" + locId : "";
+        meta = await (await fetch("data/meta" + suf + ".json")).json();
+        const buf = new Uint8Array(await (await fetch("data/data" + suf + ".bin")).arrayBuffer());
+        meta.order.forEach((k, i) => {
+          const [lo, hi] = meta.scales[k];
+          const a = new Float32Array(N);
+          for (let j = 0; j < N; j++) a[j] = lo + (buf[i * N + j] / 255) * (hi - lo);
+          bands[k] = a;
+        });
+        document.getElementById("meta").textContent =
+          `光学 ${meta.meta.s2_old_date} → ${meta.meta.s2_new_date} / SAR ${meta.meta.s1_old_date} → ${meta.meta.s1_new_date}`;
+        document.getElementById("tOld").textContent = "旧 " + meta.meta.s2_old_date;
+        document.getElementById("tNew").textContent = "新 " + meta.meta.s2_new_date;
+        if (!window._built) {
+          window._built = 1;
+          buildPresets();
+          showInfo("ndvi", "NDVI 植生");
+        }
+        document.getElementById("locnote").textContent = LOCNOTE[locId] || "";
+        const bb = meta.meta.bbox,
+          cx = (bb[0] + bb[2]) / 2,
+          cy = (bb[1] + bb[3]) / 2;
+        document.getElementById("coords").textContent =
+          `中心 ${cy.toFixed(4)}, ${cx.toFixed(4)} / 範囲 約10×10km`;
+        document.getElementById("gmap").onclick = () =>
+          open(`https://www.google.com/maps/@${cy},${cx},13z`, "_blank");
+        document.getElementById("gearth").onclick = () =>
+          open(`https://earth.google.com/web/@${cy},${cx},1000a,12000d,35y,0h,0t,0r`, "_blank");
+        document.getElementById("raw").innerHTML = "";
+        buildRaw();
+        render();
+      }
+      const PRESETS = [
+        ["true", "トゥルーカラー"],
+        ["false", "フォルスカラー NIR/R/G"],
+        ["swir", "SWIR合成"],
+        ["ndvi", "NDVI 植生"],
+        ["ndwi", "NDWI 水"],
+        ["ndbi", "NDBI 建物"],
+        ["vv", "SAR VV"],
+        ["vh", "SAR VH"],
+        ["pol", "偏波比 VH−VV"],
+        ["sarrgb", "SAR RGB VV/VH/比"],
+        ["ndvidiff", "NDVI差分 新−旧"],
+        ["sardiff", "SAR VV差分 新−旧"],
+        ["fused", "NDVI×SAR融合"],
+      ];
+      function showInfo(id, label) {
+        const el = document.getElementById("pinfo");
+        el.style.display = "block";
+        el.textContent = label + "\n" + (PINFO[id] || "");
+      }
+      function buildPresets() {
+        const d = document.getElementById("presets");
+        PRESETS.forEach(([id, label]) => {
+          const wrap = document.createElement("span");
+          wrap.className = "pw";
+          const b = document.createElement("button");
+          b.textContent = label;
+          b.dataset.id = id;
+          b.onclick = () => {
+            mode = { kind: "preset", id };
+            showInfo(id, label);
+            if (nodeModeOn) document.getElementById("nodeMode").click();
+            render();
+          };
+          const info = document.createElement("button");
+          info.textContent = "ⓘ";
+          info.title = "解説";
+          info.onclick = () => showInfo(id, label);
+          wrap.appendChild(b);
+          wrap.appendChild(info);
+          d.appendChild(wrap);
+        });
+      }
+      const b = (k, t = time) => bands[k + "_" + t];
 
-// ---- view tabs / compare ----
-let savedPreset=null;
-function setTab(tab){document.getElementById('nodeSection').style.display=tab==='node'?'':'none';
- document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab));
- const nm=document.getElementById('nodeMode');
- if(tab==='node'){if(!nodeModeOn)nm.click();else render();}
- else{if(nodeModeOn)nm.click();
-  if(tab==='true'){if(mode.id!=='true')savedPreset={...mode};mode={kind:'preset',id:'true'};}
-  else if(savedPreset){mode=savedPreset;savedPreset=null;}
-  render();}}
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-addEventListener('keydown',e=>{
- if(e.target.matches('input,select,textarea'))return;
- if(e.key==='1')setTab('preset');else if(e.key==='2')setTab('node');else if(e.key==='3')setTab('true');});
-// ---- node select / copy-paste ----
-let selNodeId=null,clipNode=null;
-document.getElementById('nodes').addEventListener('mousedown',e=>{
- const d=e.target.closest('.node');if(!d)return;selNodeId=+d.dataset.id;
- document.querySelectorAll('.node').forEach(x=>x.classList.toggle('sel',x===d));});
-function dupNode(src){if(!src)return;const n=addNode(src.type,src.x+36,src.y+36,src.band,src.val);n.time=src.time;drawNodes();selNodeId=n.id;
- document.querySelectorAll('.node').forEach(x=>x.classList.toggle('sel',+x.dataset.id===n.id));}
-document.getElementById('dupNode').onclick=()=>dupNode(nodes.find(n=>n.id===selNodeId));
-addEventListener('keydown',e=>{
- if(e.target.matches('input,select,textarea'))return;
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='c'){const n=nodes.find(x=>x.id===selNodeId);if(n)clipNode={...n};}
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='v'&&clipNode){e.preventDefault();dupNode(clipNode);}});
+      // 各画素について正規化差分 (A − B) / (A + B) を計算する。
+      function nd(x, y, t = time) {
+        const a = b(x, t),
+          c = b(y, t),
+          o = new Float32Array(N);
+        for (let i = 0; i < N; i++) o[i] = (a[i] - c[i]) / (a[i] + c[i] + 1e-9);
+        return o;
+      }
+      function sub(x, y) {
+        const o = new Float32Array(N);
+        for (let i = 0; i < N; i++) o[i] = x[i] - y[i];
+        return o;
+      }
+      function getScalar() {
+        if (mode.kind === "custom") {
+          const a = b(mode.a),
+            c = b(mode.b),
+            o = new Float32Array(N);
+          for (let i = 0; i < N; i++) {
+            o[i] =
+              mode.op === "nd"
+                ? (a[i] - c[i]) / (a[i] + c[i] + 1e-9)
+                : mode.op === "diff"
+                  ? a[i] - c[i]
+                  : mode.op === "ratio"
+                    ? a[i] / (c[i] + 1e-9)
+                    : mode.op === "sum"
+                      ? a[i] + c[i]
+                      : a[i];
+          }
+          return o;
+        }
+        switch (mode.id) {
+          case "ndvi":
+            return nd("nir", "red");
+          case "ndsi":
+            return nd("green", "swir16");
+          case "snow":
+            return snowMask(time);
+          case "snowdiff":
+            return sub(snowMask("new"), snowMask("old"));
+          case "ndwi":
+            return nd("green", "nir");
+          case "ndbi":
+            return nd("swir16", "nir");
+          case "vv":
+            return b("vv");
+          case "vh":
+            return b("vh");
+          case "pol":
+            return sub(b("vh"), b("vv"));
+          case "ndvidiff":
+            return sub(nd("nir", "red", "new"), nd("nir", "red", "old"));
+          case "sardiff":
+            return sub(b("vv", "new"), b("vv", "old"));
+          default:
+            return nd("nir", "red");
+        }
+      }
+      function getRGB() {
+        if (mode.kind === "rgb") return [b(mode.r), b(mode.g), b(mode.b)];
+        if (mode.id === "true") return [b("red"), b("green"), b("blue")];
+        if (mode.id === "false") return [b("nir"), b("red"), b("green")];
+        if (mode.id === "swir") return [b("swir16"), b("nir"), b("green")];
+        if (mode.id === "sarrgb") return [b("vv"), b("vh"), sub(b("vh"), b("vv"))];
+        if (mode.id === "fused") {
+          const v = nd("nir", "red"),
+            s = b("vh"),
+            o = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+          for (let i = 0; i < N; i++) {
+            o[0][i] = s[i];
+            o[1][i] = v[i];
+            o[2][i] = b("vv")[i];
+          }
+          return o;
+        }
+        return null;
+      }
+      function pct(a, p) {
+        const s = Float32Array.from(a).sort();
+        return s[Math.min(N - 1, Math.floor((p / 100) * N))];
+      }
+      const CMAPS = {
+        gray: [
+          [0, 0, 0],
+          [255, 255, 255],
+        ],
+        viridis: [
+          [68, 1, 84],
+          [59, 82, 139],
+          [33, 145, 140],
+          [94, 201, 98],
+          [253, 231, 37],
+        ],
+        rdylgn: [
+          [165, 0, 38],
+          [244, 109, 67],
+          [254, 224, 139],
+          [166, 217, 106],
+          [0, 104, 55],
+        ],
+        rdbu: [
+          [103, 0, 31],
+          [214, 96, 77],
+          [247, 247, 247],
+          [67, 147, 195],
+          [5, 48, 97],
+        ],
+        turbo: [
+          [48, 18, 59],
+          [70, 107, 227],
+          [26, 196, 180],
+          [164, 252, 60],
+          [251, 231, 35],
+          [220, 60, 30],
+          [122, 4, 3],
+        ],
+      };
+      function cmap(name, t) {
+        const c = CMAPS[name],
+          x = Math.max(0, Math.min(1, t)) * (c.length - 1),
+          i = Math.floor(x),
+          f = x - i;
+        const a = c[i],
+          d = c[Math.min(c.length - 1, i + 1)];
+        return [a[0] + (d[0] - a[0]) * f, a[1] + (d[1] - a[1]) * f, a[2] + (d[2] - a[2]) * f];
+      }
+      let nodeModeOn = false;
+      function render() {
+        if (nodeModeOn && typeof renderNodes === "function") {
+          renderNodes();
+          return;
+        }
+        renderMain();
+      }
 
-// ---- multi-select / block copy ----
-let selSet=new Set(),clipGroup=null;
-function paintSel(){document.querySelectorAll('.node').forEach(x=>x.classList.toggle('sel',selSet.has(+x.dataset.id)));}
-const nodesBox=document.getElementById('nodes');
-nodesBox.addEventListener('mousedown',e=>{
- const d=e.target.closest('.node');
- if(d){const id=+d.dataset.id;
-  if(e.shiftKey){selSet.has(id)?selSet.delete(id):selSet.add(id);}
-  else if(!selSet.has(id))selSet=new Set([id]);
-  selNodeId=id;paintSel();return;}
- if(e.target!==nodesBox&&e.target.id!=='edges')return;
- const br=nodesBox.getBoundingClientRect(),x0=e.clientX-br.left,y0=e.clientY-br.top;
- const rect=document.createElement('div');
- rect.style.cssText='position:absolute;border:1px dashed #7ee0c3;background:rgba(126,224,195,.12);z-index:5;pointer-events:none';
- nodesBox.appendChild(rect);
- const mv=ev=>{const x1=ev.clientX-br.left,y1=ev.clientY-br.top;
-  rect.style.left=Math.min(x0,x1)+'px';rect.style.top=Math.min(y0,y1)+'px';
-  rect.style.width=Math.abs(x1-x0)+'px';rect.style.height=Math.abs(y1-y0)+'px';
-  selSet=new Set(nodes.filter(n=>n.x+70>=Math.min(x0,x1)&&n.x<=Math.max(x0,x1)&&n.y+30>=Math.min(y0,y1)&&n.y<=Math.max(y0,y1)).map(n=>n.id));
-  paintSel();};
- const up=()=>{rect.remove();removeEventListener('mousemove',mv);removeEventListener('mouseup',up);};
- addEventListener('mousemove',mv);addEventListener('mouseup',up);});
-function copyGroup(){const ids=[...selSet];if(!ids.length)return;
- clipGroup={nodes:nodes.filter(n=>ids.includes(n.id)).map(n=>({...n})),
-  edges:edges.filter(e=>ids.includes(e.from)&&ids.includes(e.to)).map(e=>({...e}))};}
-function pasteGroup(){if(!clipGroup)return;const map={};
- for(const src of clipGroup.nodes){const n=addNode(src.type,src.x+40,src.y+40,src.band,src.val);n.time=src.time;map[src.id]=n.id;}
- for(const e of clipGroup.edges)edges.push({from:map[e.from],to:map[e.to],port:e.port});
- selSet=new Set(Object.values(map));drawNodes();paintSel();
- if(nodeModeOn)renderNodes();}
-addEventListener('keydown',e=>{
- if(e.target.matches('input,select,textarea'))return;
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='c')copyGroup();
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='v'&&clipGroup){e.preventDefault();pasteGroup();}});
-document.getElementById('dupNode').onclick=()=>{copyGroup();pasteGroup();};
+      // プリセットの計算結果を色に変換し、メイン画像に描画する。
+      function renderMain() {
+        document
+          .querySelectorAll("#presets button")
+          .forEach((x) =>
+            x.classList.toggle("on", mode.kind === "preset" && x.dataset.id === mode.id),
+          );
+        tOld.classList.toggle("on", time === "old");
+        tNew.classList.toggle("on", time === "new");
+        const loP = +lo.value,
+          hiP = +hi.value,
+          g = +gamma.value / 100,
+          thP = +th.value;
+        loV.textContent = loP + "%";
+        hiV.textContent = hiP + "%";
+        gV.textContent = g.toFixed(2);
+        thV.textContent = thP + "%";
+        const ctx = cv.getContext("2d"),
+          img = ctx.createImageData(W, H),
+          rgb = getRGB();
+        let histArr;
+        if (rgb) {
+          const ranges =
+            mode.id === "true"
+              ? rgb.map(() => [0, 0.35])
+              : rgb.map((a) => [pct(a, loP), pct(a, hiP)]);
+          histArr = rgb[1];
+          for (let i = 0; i < N; i++)
+            for (let c = 0; c < 3; c++) {
+              let t = (rgb[c][i] - ranges[c][0]) / (ranges[c][1] - ranges[c][0] + 1e-9);
+              img.data[i * 4 + c] = 255 * Math.pow(Math.max(0, Math.min(1, t)), 1 / g);
+            }
+        } else {
+          const a = getScalar();
+          histArr = a;
+          const L = pct(a, loP),
+            U = pct(a, hiP),
+            T = pct(a, thP);
+          cap.textContent = `表示範囲 ${L.toFixed(3)} 〜 ${U.toFixed(3)}`;
+          for (let i = 0; i < N; i++) {
+            let t = (a[i] - L) / (U - L + 1e-9);
+            t = Math.pow(Math.max(0, Math.min(1, t)), 1 / g);
+            const c = a[i] < T && thP > 0 ? [0, 0, 0] : cmap(cmapSel(), t);
+            img.data[i * 4] = c[0];
+            img.data[i * 4 + 1] = c[1];
+            img.data[i * 4 + 2] = c[2];
+          }
+        }
+        for (let i = 0; i < N; i++) img.data[i * 4 + 3] = 255;
+        ctx.putImageData(img, 0, 0);
+        drawHist(histArr);
+      }
+      function cmapSel() {
+        return document.getElementById("cmap").value;
+      }
+      function drawHist(a) {
+        const c = hist.getContext("2d");
+        c.clearRect(0, 0, 300, 56);
+        const L = pct(a, 1),
+          U = pct(a, 99),
+          bins = new Array(60).fill(0);
+        for (let i = 0; i < N; i += 4) {
+          const j = Math.floor(((a[i] - L) / (U - L + 1e-9)) * 60);
+          if (j >= 0 && j < 60) bins[j]++;
+        }
+        const m = Math.max(...bins);
+        c.fillStyle = "#6cf";
+        bins.forEach((v, i) => c.fillRect(i * 5, 56 - (v / m) * 54, 4, (v / m) * 54));
+      }
+      tOld.onclick = () => {
+        time = "old";
+        render();
+      };
+      tNew.onclick = () => {
+        time = "new";
+        render();
+      };
+      for (const id of ["lo", "hi", "gamma", "th", "cmap"])
+        document.getElementById(id).oninput = render;
+      cv.onmousemove = (e) => {
+        const r = cv.getBoundingClientRect();
+        const x = Math.floor(((e.clientX - r.left) / r.width) * W),
+          y = Math.floor(((e.clientY - r.top) / r.height) * H),
+          i = y * W + x;
+        const f = (k, t) => bands[k + "_" + t][i].toFixed(k.startsWith("v") ? 1 : 3);
+        read.textContent =
+          `x=${x} y=${y}\n` +
+          KEYS.map((k) => `${NAMES[k]}: 旧 ${f(k, "old")} / 新 ${f(k, "new")}`).join("\n");
+        drawSpec(i);
+        read.textContent += `\nNDVI: 旧 ${nd("nir", "red", "old")[i].toFixed(3)} / 新 ${nd("nir", "red", "new")[i].toFixed(3)}`;
+      };
+      load().then(() => {
+        try {
+          const s = JSON.parse(localStorage.getItem("bandNodes"));
+          if (s && s.nodes && s.nodes.length) {
+            nodes = s.nodes;
+            edges = s.edges || [];
+            nid = s.nid || Math.max(...nodes.map((n) => n.id));
+            drawNodes();
+          } else initNodes();
+        } catch (e) {
+          initNodes();
+        }
+      });
+      document.getElementById("loc").onchange = async (e) => {
+        document.getElementById("meta").textContent = "読み込み中…";
+        await load(e.target.value);
+      };
+      const PINFO = {
+        true: "赤・緑・青をそのままRGBに割り当てた見た目通りの画像。基準として使う。",
+        false:
+          "NIRを赤、Redを緑、Greenを青に割り当て。植生はNIR反射が強いので赤く光る。植生分布の把握に定番。",
+        swir: "SWIR/NIR/Green合成。SWIRは水分に吸収されるので、乾燥した土・建物と湿った植生・水域の区別がつきやすい。",
+        ndvi: "(NIR-Red)/(NIR+Red)。-1〜1。植生はNIRを強く反射し赤を吸収するので高くなる。0.2以下は裸地・建物、0.5以上は密な植生の目安。",
+        ndwi: "(Green-NIR)/(Green+NIR)。水はNIRを吸収するので水域で高くなる。河川・池の抽出用。",
+        ndbi: "(SWIR-NIR)/(SWIR+NIR)。建物・舗装はSWIR反射が相対的に強く高くなる。市街地抽出用だが裸地とも混ざる。",
+        vv: "SARの同偏波VV後方散乱(dB、相対値)。建物の壁と地面の二回反射で市街地が明るく、水面は鏡面反射で暗くなる。雲・夜でも撮れる。",
+        vh: "SARの交差偏波VH。体積散乱(植生の枝葉など)で発生するので、植生や粗い表面で相対的に強くなる。",
+        pol: "VH-VV(dB)。偏波比。体積散乱が支配的な植生で高く、表面散乱・二回反射が支配的な水面・建物で低い。",
+        sarrgb: "R=VV、G=VH、B=偏波比のSARカラー合成。市街地・植生・水域が色で分かれる。",
+        ndvidiff: "新旧NDVIの差。落葉・収穫・伐採で負、成長で正。季節変化が見える。",
+        sardiff: "新旧VVの差(dB)。建物の新築・解体、浸水などで大きく変わる。変化検出の基本。",
+        fused: "R=VH、G=NDVI、B=VVの融合表示。光学の植生情報とSARの構造情報を1枚で見る。",
+      };
+      function presetGraph(id) {
+        nodes = [];
+        edges = [];
+        nid = 0;
+        let x = 20;
+        const B = (k) => addNode("band", 20, ((x += 0), 20 + nodes.length * 0), k);
+        // place bands stacked
+        let by = 20;
+        const band = (k) => {
+          const n = addNode("band", 20, by, k);
+          by += 105;
+          return n;
+        };
+        const op = (t, px, py) => addNode(t, px, py);
+        const link = (a, b, p = 0) => edges.push({ from: a.id, to: b.id, port: p });
+        const outRGB = (r, g, b) => {
+          const o = op("rgbout", 470, 140);
+          link(r, o, 0);
+          link(g, o, 1);
+          link(b, o, 2);
+        };
+        const out1 = (a) => {
+          const o = op("out", 470, 140);
+          link(a, o, 0);
+        };
+        if (id === "true") outRGB(band("red"), band("green"), band("blue"));
+        else if (id === "false") outRGB(band("nir"), band("red"), band("green"));
+        else if (id === "swir") outRGB(band("swir16"), band("nir"), band("green"));
+        else if (id === "ndvi" || id === "ndwi" || id === "ndbi") {
+          const pairs = { ndvi: ["nir", "red"], ndwi: ["green", "nir"], ndbi: ["swir16", "nir"] }[
+            id
+          ];
+          const a = band(pairs[0]),
+            b = band(pairs[1]),
+            n = op("nd", 250, 110);
+          link(a, n, 0);
+          link(b, n, 1);
+          out1(n);
+        } else if (id === "vv") out1(band("vv"));
+        else if (id === "vh") out1(band("vh"));
+        else if (id === "pol") {
+          const a = band("vh"),
+            b = band("vv"),
+            n = op("sub", 250, 110);
+          link(a, n, 0);
+          link(b, n, 1);
+          out1(n);
+        } else if (id === "sarrgb") {
+          const a = band("vv"),
+            b = band("vh"),
+            n = op("sub", 250, 230);
+          link(b, n, 0);
+          link(a, n, 1);
+          outRGB(a, b, n);
+        } else if (id === "ndvidiff") {
+          const a = band("nir"),
+            b = band("red"),
+            c = band("nir"),
+            d = band("red");
+          a.time = "new";
+          b.time = "new";
+          c.time = "old";
+          d.time = "old";
+          const n1 = op("nd", 250, 60),
+            n2 = op("nd", 250, 220),
+            n = op("sub", 360, 140);
+          link(a, n1, 0);
+          link(b, n1, 1);
+          link(c, n2, 0);
+          link(d, n2, 1);
+          link(n1, n, 0);
+          link(n2, n, 1);
+          out1(n);
+        } else if (id === "sardiff") {
+          const a = band("vv"),
+            b = band("vv");
+          a.time = "new";
+          b.time = "old";
+          const n = op("sub", 250, 110);
+          link(a, n, 0);
+          link(b, n, 1);
+          out1(n);
+        } else if (id === "fused") {
+          const a = band("vh"),
+            b = band("nir"),
+            c = band("red"),
+            d = band("vv");
+          const n = op("nd", 250, 140);
+          link(b, n, 0);
+          link(c, n, 1);
+          outRGB(a, n, d);
+        }
+        drawNodes();
+      }
 
-// per-node stats to debug dark outputs
-const _renderNodes=renderNodes;
-renderNodes=function(){_renderNodes();
- for(const n of nodes){const el=document.querySelector(`[data-stat="${n.id}"]`);if(!el)continue;
-  try{const a=evalNode(n.id);let mn=1e9,mx=-1e9,sum=0;
-   for(let i=0;i<N;i+=16){const v=a[i];if(v<mn)mn=v;if(v>mx)mx=v;sum+=v;}
-   el.textContent=`平均 ${(sum/(N/16)).toFixed(3)} / ${mn.toFixed(2)}〜${mx.toFixed(2)}`;}catch(e){el.textContent='';}}};
-setInterval(()=>{try{if(nodes.length)localStorage.setItem('bandNodes',JSON.stringify({nodes,edges,nid}));}catch(e){}},2000);
-</script></body></html>
+      // ---- ノードの作成と接続 ----
+      let nodes = [],
+        edges = [],
+        nid = 0,
+        selPort = null;
+      const NDEF = {
+        band: { t: "バンド", ins: [] },
+        const: { t: "定数", ins: [] },
+        nd: { t: "(A-B)/(A+B)", ins: ["A", "B"] },
+        add: { t: "A+B", ins: ["A", "B"] },
+        sub: { t: "A-B", ins: ["A", "B"] },
+        mul: { t: "A×B", ins: ["A", "B"] },
+        div: { t: "A/B", ins: ["A", "B"] },
+        log: { t: "log10(A)", ins: ["A"] },
+        min: { t: "min(A,B)", ins: ["A", "B"] },
+        max: { t: "max(A,B)", ins: ["A", "B"] },
+        abs: { t: "|A|", ins: ["A"] },
+        thresh: { t: "しきい値", ins: ["A"] },
+        out: { t: "出力 単色", ins: ["A"] },
+        rgbout: { t: "出力 RGB", ins: ["R", "G", "B"] },
+      };
+      function addNode(type, x = 30, y = 30, band = "nir", val = 0) {
+        const n = { id: ++nid, type, x, y, band, val, time: "cur" };
+        nodes.push(n);
+        drawNodes();
+        return n;
+      }
+      function initNodes() {
+        nodes = [];
+        edges = [];
+        nid = 0;
+        const a = addNode("band", 30, 40, "nir"),
+          b = addNode("band", 30, 190, "red"),
+          c = addNode("nd", 250, 110),
+          o = addNode("out", 470, 110);
+        edges = [
+          { from: a.id, to: c.id, port: 0 },
+          { from: b.id, to: c.id, port: 1 },
+          { from: c.id, to: o.id, port: 0 },
+        ];
+        drawNodes();
+      }
+      function drawNodes() {
+        try {
+          if (nodes.length)
+            localStorage.setItem("bandNodes", JSON.stringify({ nodes, edges, nid }));
+        } catch (e) {}
+        const box = document.getElementById("nodes");
+        box.querySelectorAll(".node").forEach((e) => e.remove());
+        for (const n of nodes) {
+          const d = document.createElement("div");
+          d.className = "node";
+          d.style.left = n.x + "px";
+          d.style.top = n.y + "px";
+          d.dataset.id = n.id;
+          let h = `<b>${NDEF[n.type].t}</b><div class="small nstat" data-stat="${n.id}"></div>`;
+          if (n.type === "band")
+            h += `<select class="bsel">${KEYS.map((k) => `<option value="${k}"${k === n.band ? " selected" : ""}>${NAMES[k]}</option>`).join("")}</select><select class="tsel"><option value="cur"${n.time === "cur" ? " selected" : ""}>時期:切替連動</option><option value="old"${n.time === "old" ? " selected" : ""}>時期:旧</option><option value="new"${n.time === "new" ? " selected" : ""}>時期:新</option></select>`;
+          if (n.type === "const" || n.type === "thresh")
+            h += `<input type="number" step="0.05" value="${n.val}">`;
+          NDEF[n.type].ins.forEach((p, i) => {
+            h += `<div class="prow"><span><span class="port in" data-node="${n.id}" data-port="${i}"></span> ${p}</span></div>`;
+          });
+          if (!["out", "rgbout"].includes(n.type))
+            h += `<div class="prow"><span></span><span>out <span class="port" data-out="${n.id}"></span></span></div>`;
+          d.innerHTML = h;
+          box.appendChild(d);
+          const sel = d.querySelector(".bsel");
+          if (sel)
+            sel.onchange = () => {
+              n.band = sel.value;
+              if (nodeModeOn) renderNodes();
+            };
+          const tsel = d.querySelector(".tsel");
+          if (tsel)
+            tsel.onchange = () => {
+              n.time = tsel.value;
+              if (nodeModeOn) renderNodes();
+            };
+          const inp = d.querySelector("input");
+          if (inp)
+            inp.oninput = () => {
+              n.val = +inp.value;
+              if (nodeModeOn) renderNodes();
+            };
+          d.ondblclick = () => {
+            nodes = nodes.filter((x) => x.id !== n.id);
+            edges = edges.filter((e) => e.from !== n.id && e.to !== n.id);
+            drawNodes();
+            if (nodeModeOn) renderNodes();
+          };
+          d.onmousedown = (e) => {
+            if (e.target.closest(".port,select,input")) return;
+            const group =
+              typeof selSet !== "undefined" && selSet.has(n.id) && selSet.size > 1
+                ? nodes.filter((x) => selSet.has(x.id))
+                : [n];
+            const starts = group.map((x) => ({
+              x: x,
+              ox: x.x,
+              oy: x.y,
+              el: document.querySelector(`.node[data-id="${x.id}"]`),
+            }));
+            const sx = e.clientX,
+              sy = e.clientY;
+            const mv = (ev) => {
+              const dx = ev.clientX - sx,
+                dy = ev.clientY - sy;
+              for (const g of starts) {
+                g.x.x = g.ox + dx;
+                g.x.y = g.oy + dy;
+                if (g.el) {
+                  g.el.style.left = g.x.x + "px";
+                  g.el.style.top = g.x.y + "px";
+                }
+              }
+              drawEdges();
+            };
+            const up = () => {
+              removeEventListener("mousemove", mv);
+              removeEventListener("mouseup", up);
+            };
+            addEventListener("mousemove", mv);
+            addEventListener("mouseup", up);
+          };
+        }
+        box.querySelectorAll("[data-out]").forEach(
+          (p) =>
+            (p.onclick = () => {
+              selPort = +p.dataset.out;
+              box.querySelectorAll(".port").forEach((x) => x.classList.remove("sel"));
+              p.classList.add("sel");
+            }),
+        );
+        box.querySelectorAll(".port.in").forEach(
+          (p) =>
+            (p.onclick = () => {
+              if (selPort == null) return;
+              const to = +p.dataset.node,
+                port = +p.dataset.port;
+              edges = edges.filter((e) => !(e.to === to && e.port === port));
+              if (selPort !== to) edges.push({ from: selPort, to, port });
+              selPort = null;
+              drawNodes();
+              const tn = nodes.find((n) => n.id === to);
+              if (tn && ["out", "rgbout"].includes(tn.type) && !nodeModeOn)
+                document.getElementById("nodeMode").click();
+              else if (nodeModeOn) renderNodes();
+            }),
+        );
+        drawEdges();
+      }
+      function portPos(id, port, isOut) {
+        const box = document.getElementById("nodes"),
+          br = box.getBoundingClientRect();
+        const el = isOut
+          ? box.querySelector(`[data-out="${id}"]`)
+          : box.querySelector(`.port.in[data-node="${id}"][data-port="${port}"]`);
+        if (!el) return [0, 0];
+        const r = el.getBoundingClientRect();
+        return [r.left - br.left + 5, r.top - br.top + 5];
+      }
+      function drawEdges() {
+        const svg = document.getElementById("edges");
+        svg.innerHTML = "";
+        for (const e of edges) {
+          const [x1, y1] = portPos(e.from, 0, true),
+            [x2, y2] = portPos(e.to, e.port, false);
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("d", `M${x1},${y1} C${x1 + 60},${y1} ${x2 - 60},${y2} ${x2},${y2}`);
+          p.setAttribute("stroke", "#6cf");
+          p.setAttribute("fill", "none");
+          p.setAttribute("stroke-width", "2");
+          svg.appendChild(p);
+        }
+      }
+
+      // 出力側から接続をたどり、入力ノードの値を再帰的に計算する。
+      function evalNode(id, seen = new Set()) {
+        if (seen.has(id)) return new Float32Array(N);
+        seen.add(id);
+        const n = nodes.find((x) => x.id === id);
+        if (!n) return new Float32Array(N);
+        const inp = (i) => {
+          const e = edges.find((e) => e.to === id && e.port === i);
+          return e ? evalNode(e.from, seen) : new Float32Array(N);
+        };
+        if (n.type === "band") return bands[n.band + "_" + (n.time === "cur" ? time : n.time)];
+        if (n.type === "const") return new Float32Array(N).fill(n.val);
+        const a = inp(0),
+          c = NDEF[n.type].ins.length > 1 ? inp(1) : null,
+          o = new Float32Array(N);
+        for (let i = 0; i < N; i++) {
+          o[i] =
+            n.type === "nd"
+              ? (a[i] - c[i]) / (a[i] + c[i] + 1e-9)
+              : n.type === "add"
+                ? a[i] + c[i]
+                : n.type === "sub"
+                  ? a[i] - c[i]
+                  : n.type === "mul"
+                    ? a[i] * c[i]
+                    : n.type === "div"
+                      ? a[i] / (c[i] + 1e-9)
+                      : n.type === "min"
+                        ? Math.min(a[i], c[i])
+                        : n.type === "max"
+                          ? Math.max(a[i], c[i])
+                          : n.type === "log"
+                            ? Math.log10(Math.abs(a[i]) + 1e-9)
+                            : n.type === "abs"
+                              ? Math.abs(a[i])
+                              : n.type === "thresh"
+                                ? a[i] >= n.val
+                                  ? 1
+                                  : 0
+                                : a[i];
+        }
+        return o;
+      }
+      function renderNodes() {
+        document.querySelectorAll("#presets button").forEach((x) => x.classList.remove("on"));
+        const out = nodes.find((n) => n.type === "rgbout") || nodes.find((n) => n.type === "out");
+        if (!out) {
+          cap.textContent = "出力ノードがありません";
+          return;
+        }
+        const loP = +lo.value,
+          hiP = +hi.value,
+          g = +gamma.value / 100;
+        loV.textContent = loP + "%";
+        hiV.textContent = hiP + "%";
+        gV.textContent = g.toFixed(2);
+        const ctx = cv.getContext("2d"),
+          img = ctx.createImageData(W, H);
+        if (out.type === "rgbout") {
+          const rgb = [0, 1, 2].map((i) => {
+            const e = edges.find((e) => e.to === out.id && e.port === i);
+            return e ? evalNode(e.from) : new Float32Array(N);
+          });
+          const ranges = rgb.map((a) => [pct(a, loP), pct(a, hiP)]);
+          for (let i = 0; i < N; i++)
+            for (let c = 0; c < 3; c++) {
+              let t = (rgb[c][i] - ranges[c][0]) / (ranges[c][1] - ranges[c][0] + 1e-9);
+              img.data[i * 4 + c] = 255 * Math.pow(Math.max(0, Math.min(1, t)), 1 / g);
+            }
+          drawHist(rgb[1]);
+        } else {
+          const e = edges.find((e) => e.to === out.id && e.port === 0),
+            a = e ? evalNode(e.from) : new Float32Array(N);
+          const L = pct(a, loP),
+            U = pct(a, hiP);
+          cap.textContent = `ノード出力 表示範囲 ${L.toFixed(3)} 〜 ${U.toFixed(3)}`;
+          for (let i = 0; i < N; i++) {
+            let t = Math.pow(Math.max(0, Math.min(1, (a[i] - L) / (U - L + 1e-9))), 1 / g);
+            const c = cmap(cmapSel(), t);
+            img.data[i * 4] = c[0];
+            img.data[i * 4 + 1] = c[1];
+            img.data[i * 4 + 2] = c[2];
+          }
+          drawHist(a);
+        }
+        for (let i = 0; i < N; i++) img.data[i * 4 + 3] = 255;
+        ctx.putImageData(img, 0, 0);
+      }
+      document.querySelectorAll("[data-add]").forEach(
+        (btn) =>
+          (btn.onclick = () => {
+            addNode(btn.dataset.add, 40 + Math.random() * 300, 40 + Math.random() * 260);
+          }),
+      );
+      document.getElementById("nodeMode").onclick = (e) => {
+        nodeModeOn = !nodeModeOn;
+        e.target.textContent =
+          "▶ ノード結果をメイン画像に表示（" + (nodeModeOn ? "ON" : "OFF") + "）";
+        e.target.classList.toggle("on", nodeModeOn);
+        render();
+      };
+      document.getElementById("clearNodes").onclick = () => {
+        initNodes();
+        if (nodeModeOn) renderNodes();
+      };
+
+      // ---- バンド別の画像とスペクトル ----
+      function buildRaw() {
+        const d = document.getElementById("raw");
+        for (const t of ["old", "new"])
+          for (const k of KEYS) {
+            const card = document.createElement("div");
+            card.className = "rawcard";
+            card.innerHTML = `<div>${NAMES[k]}（${t === "old" ? "旧" : "新"}）</div>`;
+            const c = document.createElement("canvas");
+            c.width = c.height = 256;
+            card.appendChild(c);
+            d.appendChild(card);
+            const a = bands[k + "_" + t],
+              L = pct(a, 2),
+              U = pct(a, 98),
+              ctx = c.getContext("2d"),
+              img = ctx.createImageData(256, 256);
+            for (let y = 0; y < 256; y++)
+              for (let x = 0; x < 256; x++) {
+                const v = a[y * 2 * W + x * 2];
+                const g = 255 * Math.max(0, Math.min(1, (v - L) / (U - L + 1e-9))),
+                  j = (y * 256 + x) * 4;
+                img.data[j] = img.data[j + 1] = img.data[j + 2] = g;
+                img.data[j + 3] = 255;
+              }
+            ctx.putImageData(img, 0, 0);
+            const st = document.createElement("div");
+            st.className = "small";
+            st.textContent = `2% ${L.toFixed(3)} / 中央 ${pct(a, 50).toFixed(3)} / 98% ${U.toFixed(3)}`;
+            card.appendChild(st);
+          }
+      }
+      function drawSpec(i) {
+        const c = document.getElementById("spec");
+        if (!c) return;
+        const x = c.getContext("2d");
+        x.clearRect(0, 0, 720, 220);
+        x.strokeStyle = "#444";
+        x.strokeRect(50, 10, 640, 170);
+        const wl = [490, 560, 665, 842, 1610],
+          ks = ["blue", "green", "red", "nir", "swir16"];
+        for (const [t, col] of [
+          ["old", "#888"],
+          ["new", "#6cf"],
+        ]) {
+          x.strokeStyle = col;
+          x.beginPath();
+          ks.forEach((k, j) => {
+            const px = 50 + j * 160,
+              py = 180 - Math.min(1, bands[k + "_" + t][i] / 0.45) * 170;
+            j ? x.lineTo(px, py) : x.moveTo(px, py);
+            x.fillStyle = col;
+            x.fillRect(px - 2, py - 2, 4, 4);
+          });
+          x.stroke();
+        }
+        x.fillStyle = "#bbb";
+        x.font = "11px sans-serif";
+        ks.forEach((k, j) => x.fillText(wl[j] + "nm", 35 + j * 160, 198));
+        x.fillText("反射率 旧=灰 新=青 / SAR VV・VH(dB)は右の数値表示参照", 50, 214);
+      }
+
+      const ADJ = {
+        std: { lo: 2, hi: 98, g: 100, th: 0 },
+        contrast: { lo: 10, hi: 90, g: 100, th: 0 },
+        dark: { lo: 0, hi: 85, g: 160, th: 0 },
+        bright: { lo: 15, hi: 100, g: 65, th: 0 },
+        diff: { cmap: "rdbu", lo: 2, hi: 98, g: 100, th: 0 },
+        mono: { cmap: "gray", lo: 2, hi: 98, g: 100, th: 0 },
+      };
+      document.querySelectorAll("[data-adj]").forEach(
+        (b) =>
+          (b.onclick = () => {
+            const a = ADJ[b.dataset.adj];
+            if (a.cmap) document.getElementById("cmap").value = a.cmap;
+            document.getElementById("lo").value = a.lo;
+            document.getElementById("hi").value = a.hi;
+            document.getElementById("gamma").value = a.g;
+            document.getElementById("th").value = a.th;
+            document
+              .querySelectorAll("[data-adj]")
+              .forEach((x) => x.classList.toggle("on", x === b));
+            render();
+          }),
+      );
+
+      // ---- 表示タブの切り替え ----
+      let savedPreset = null;
+      function setTab(tab) {
+        document.getElementById("nodeSection").style.display = tab === "node" ? "" : "none";
+        document
+          .querySelectorAll("[data-tab]")
+          .forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
+        const nm = document.getElementById("nodeMode");
+        if (tab === "node") {
+          if (!nodeModeOn) nm.click();
+          else render();
+        } else {
+          if (nodeModeOn) nm.click();
+          if (tab === "true") {
+            if (mode.id !== "true") savedPreset = { ...mode };
+            mode = { kind: "preset", id: "true" };
+          } else if (savedPreset) {
+            mode = savedPreset;
+            savedPreset = null;
+          }
+          render();
+        }
+      }
+      document
+        .querySelectorAll("[data-tab]")
+        .forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
+      addEventListener("keydown", (e) => {
+        if (e.target.matches("input,select,textarea")) return;
+        if (e.key === "1") setTab("preset");
+        else if (e.key === "2") setTab("node");
+        else if (e.key === "3") setTab("true");
+      });
+
+      // ---- ノードの選択と複製 ----
+      let selNodeId = null,
+        clipNode = null;
+      document.getElementById("nodes").addEventListener("mousedown", (e) => {
+        const d = e.target.closest(".node");
+        if (!d) return;
+        selNodeId = +d.dataset.id;
+        document.querySelectorAll(".node").forEach((x) => x.classList.toggle("sel", x === d));
+      });
+      function dupNode(src) {
+        if (!src) return;
+        const n = addNode(src.type, src.x + 36, src.y + 36, src.band, src.val);
+        n.time = src.time;
+        drawNodes();
+        selNodeId = n.id;
+        document
+          .querySelectorAll(".node")
+          .forEach((x) => x.classList.toggle("sel", +x.dataset.id === n.id));
+      }
+      document.getElementById("dupNode").onclick = () =>
+        dupNode(nodes.find((n) => n.id === selNodeId));
+      addEventListener("keydown", (e) => {
+        if (e.target.matches("input,select,textarea")) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+          const n = nodes.find((x) => x.id === selNodeId);
+          if (n) clipNode = { ...n };
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clipNode) {
+          e.preventDefault();
+          dupNode(clipNode);
+        }
+      });
+
+      // ---- 複数ノードの選択とコピー ----
+      let selSet = new Set(),
+        clipGroup = null;
+      function paintSel() {
+        document
+          .querySelectorAll(".node")
+          .forEach((x) => x.classList.toggle("sel", selSet.has(+x.dataset.id)));
+      }
+      const nodesBox = document.getElementById("nodes");
+      nodesBox.addEventListener("mousedown", (e) => {
+        const d = e.target.closest(".node");
+        if (d) {
+          const id = +d.dataset.id;
+          if (e.shiftKey) {
+            selSet.has(id) ? selSet.delete(id) : selSet.add(id);
+          } else if (!selSet.has(id)) selSet = new Set([id]);
+          selNodeId = id;
+          paintSel();
+          return;
+        }
+        if (e.target !== nodesBox && e.target.id !== "edges") return;
+        const br = nodesBox.getBoundingClientRect(),
+          x0 = e.clientX - br.left,
+          y0 = e.clientY - br.top;
+        const rect = document.createElement("div");
+        rect.style.cssText =
+          "position:absolute;border:1px dashed #7ee0c3;background:rgba(126,224,195,.12);z-index:5;pointer-events:none";
+        nodesBox.appendChild(rect);
+        const mv = (ev) => {
+          const x1 = ev.clientX - br.left,
+            y1 = ev.clientY - br.top;
+          rect.style.left = Math.min(x0, x1) + "px";
+          rect.style.top = Math.min(y0, y1) + "px";
+          rect.style.width = Math.abs(x1 - x0) + "px";
+          rect.style.height = Math.abs(y1 - y0) + "px";
+          selSet = new Set(
+            nodes
+              .filter(
+                (n) =>
+                  n.x + 70 >= Math.min(x0, x1) &&
+                  n.x <= Math.max(x0, x1) &&
+                  n.y + 30 >= Math.min(y0, y1) &&
+                  n.y <= Math.max(y0, y1),
+              )
+              .map((n) => n.id),
+          );
+          paintSel();
+        };
+        const up = () => {
+          rect.remove();
+          removeEventListener("mousemove", mv);
+          removeEventListener("mouseup", up);
+        };
+        addEventListener("mousemove", mv);
+        addEventListener("mouseup", up);
+      });
+      function copyGroup() {
+        const ids = [...selSet];
+        if (!ids.length) return;
+        clipGroup = {
+          nodes: nodes.filter((n) => ids.includes(n.id)).map((n) => ({ ...n })),
+          edges: edges
+            .filter((e) => ids.includes(e.from) && ids.includes(e.to))
+            .map((e) => ({ ...e })),
+        };
+      }
+      function pasteGroup() {
+        if (!clipGroup) return;
+        const map = {};
+        for (const src of clipGroup.nodes) {
+          const n = addNode(src.type, src.x + 40, src.y + 40, src.band, src.val);
+          n.time = src.time;
+          map[src.id] = n.id;
+        }
+        for (const e of clipGroup.edges)
+          edges.push({ from: map[e.from], to: map[e.to], port: e.port });
+        selSet = new Set(Object.values(map));
+        drawNodes();
+        paintSel();
+        if (nodeModeOn) renderNodes();
+      }
+      addEventListener("keydown", (e) => {
+        if (e.target.matches("input,select,textarea")) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") copyGroup();
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clipGroup) {
+          e.preventDefault();
+          pasteGroup();
+        }
+      });
+      document.getElementById("dupNode").onclick = () => {
+        copyGroup();
+        pasteGroup();
+      };
+
+      // 出力が暗いときの確認用にノードごとの統計を表示
+      const _renderNodes = renderNodes;
+      renderNodes = function () {
+        _renderNodes();
+        for (const n of nodes) {
+          const el = document.querySelector(`[data-stat="${n.id}"]`);
+          if (!el) continue;
+          try {
+            const a = evalNode(n.id);
+            let mn = 1e9,
+              mx = -1e9,
+              sum = 0;
+            for (let i = 0; i < N; i += 16) {
+              const v = a[i];
+              if (v < mn) mn = v;
+              if (v > mx) mx = v;
+              sum += v;
+            }
+            el.textContent = `平均 ${(sum / (N / 16)).toFixed(3)} / ${mn.toFixed(2)}〜${mx.toFixed(2)}`;
+          } catch (e) {
+            el.textContent = "";
+          }
+        }
+      };
+      setInterval(() => {
+        try {
+          if (nodes.length)
+            localStorage.setItem("bandNodes", JSON.stringify({ nodes, edges, nid }));
+        } catch (e) {}
+      }, 2000);
+    </script>
+  </body>
+</html>
