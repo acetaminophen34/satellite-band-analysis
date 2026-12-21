@@ -1,12 +1,12 @@
 # 衛星バンド解析
 
+[![▶ ブラウザで衛星バンド解析を開く](docs/images/open-app.svg)](https://acetaminophen34.github.io/satellite-band-analysis/)　[下の画像からも開けます](https://acetaminophen34.github.io/satellite-band-analysis/)
+
 [![富士山の自然色画像と積雪候補の比較、抽出条件を示すノード図。全画素の18.6%が条件に一致](docs/images/fuji-overview.png)](https://acetaminophen34.github.io/satellite-band-analysis/)
 
 *富士山（2026年12月2日）の観測データを使った模式図です。画像の右半分では、[積雪の抽出条件](#積雪の抽出例)を満たす画素を緑色で重ねています。*
 
 国内10地点の衛星画像を、観測時期やバンド（波長帯）を切り替えて比較するWebツールです。プリセットで植生や水域を表示したり、ノードをつないで独自の計算式を組んだりできます。
-
-**[衛星バンド解析を開く](https://acetaminophen34.github.io/satellite-band-analysis/)**
 
 [画面と操作](#画面と操作) · [プリセット](#プリセット) · [表示調整](#表示調整) · [ノードエディタ](#ノードエディタ) · [積雪の抽出例](#積雪の抽出例) · [生データとスペクトル](#生データとスペクトル) · [データ取得](#データ取得)
 
