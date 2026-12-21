@@ -1,6 +1,6 @@
 # 衛星バンド解析
 
-[![ブラウザで衛星バンド解析を開く](docs/images/open-app.svg)](https://acetaminophen34.github.io/satellite-band-analysis/)　[下の画像からも開けます](https://acetaminophen34.github.io/satellite-band-analysis/)
+[![ブラウザで衛星バンド解析を開く](docs/images/open-app-navy.svg)](https://acetaminophen34.github.io/satellite-band-analysis/)　[下の画像からも開けます](https://acetaminophen34.github.io/satellite-band-analysis/)
 
 [![富士山の自然色画像と積雪候補の比較、抽出条件を示すノード図。全画素の18.6%が条件に一致](docs/images/fuji-overview.png)](https://acetaminophen34.github.io/satellite-band-analysis/)
 
