@@ -1,17 +1,39 @@
 # 衛星バンド解析
 
-Sentinel-2（光学）とSentinel-1（SAR）の各バンドを組み合わせて、NDVI・NDWI・偏波比などの指数や差分をノードで組んで体感できるWebツール。
+Sentinel-2（光学）とSentinel-1（SAR）の各バンドを組み合わせて、NDVI・NDWI・偏波比などの指数や差分を、ノードを繋いで自分で組んで体感できるWebツールです。
 
-公開ページ: https://acetaminophen34.github.io/satellite-band-analysis/
+**公開ページ:** https://acetaminophen34.github.io/satellite-band-analysis/
 
-- 10地点 × 2時期の実データ（512×512）
-- プリセット（解説付き）／ノードエディタ／生データ表示／スペクトル曲線
-- SARは相対dB（未校正・地形補正なし）
+
+## できること
+
+- **10地点 × 2時期の実データ**（512×512、約10×10km）
+  東小金井／富士山／三陸リアス海岸／釧路湿原／新宿・都心／お台場・埋立地／阿蘇カルデラ／琵琶湖（北湖）／十勝平野／有明海・干潟
+- **プリセット表示**：トゥルーカラー、フォルスカラー、NDVI（植生）、NDWI（水）、NDBI（建物）、SAR VV/VH、偏波比、NDVI差分、SAR差分など。各プリセットに「何をどう計算して、何が分かるか」の解説付き
+- **ノードエディタ**：バンド・正規化差分・加減乗除・しきい値・min/max（AND/OR）などを繋いで、自分の指数やマスクを組める。範囲選択、コピペ、まとめて移動に対応。構成はブラウザに自動保存
+- **タブ切り替えで見比べ**：プリセット／ノード／トゥルーカラーをキー `1` `2` `3` で切り替え
+- **生データ表示**：全バンド×2時期のグリッドと、カーソル位置のスペクトル曲線・数値
+- **表示調整**：カラーマップ、ストレッチ、ガンマ、しきい値マスク、調整プリセット
+
+## 使い方
+
+1. 右パネルで場所とプリセットを選ぶ。解説が下に出ます
+2. 「時期」で旧／新を切り替えて、季節変化や積雪の広がりを見る
+3. 自分で組みたいときは「ノード」タブへ。出力ポート●をクリック → 入力ポート●をクリックで接続、ドラッグで移動
+   - 例：積雪マスク = しきい値(NDSI, 0.4) と しきい値(NIR, 0.11) を min（AND）で重ねる
+4. トゥルーカラータブと行き来して、結果が実際の地表と合っているか確認する
+
+## データについて
+
+- 光学：Sentinel-2 L2A 反射率（B02 青 / B03 緑 / B04 赤 / B08 NIR / B11 SWIR）
+- SAR：Sentinel-1 GRD（VV / VH、相対dB・未校正・地形補正なし）
+- 取得元：[Element84 Earth Search](https://earth-search.aws.element84.com/v1)（STAC API、認証不要）
+- 取得スクリプトは `src/fetch_loc.py`。地点ごとに雲の少ないシーンを2時期選び、量子化して `data/` に同梱しています
+
+Contains modified Copernicus Sentinel data 2026, processed by ESA / Element84 Earth Search.
 
 ## 構成
 
-- `index.html` — 本体（単一ファイル）
+- `index.html` — 本体（単一ファイル、サーバー処理なし・全てブラウザ内で計算）
 - `data/` — 地点ごとのバンドデータ（`.bin`）とメタ情報（`meta*.json`）
-- `src/fetch_loc.py` — Earth Search (STAC) からデータを取得するスクリプト
-
-データ出典: Contains modified Copernicus Sentinel data 2026, processed by ESA / Element84 Earth Search.
+- `src/fetch_loc.py` — データ取得スクリプト
